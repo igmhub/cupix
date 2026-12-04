@@ -15,6 +15,18 @@ from cupix.inference.sampling_funcs import prepare_free_parameters
 from lace.cosmo import cosmology
 
 
+def _cov_param_names(results_dict):
+    """Parameter names in the order of the rows / columns of results_dict['cov'].
+
+    Uses results_dict['param_names'] (saved by Minimizer.get_results_dict) when present.
+    Otherwise falls back to the order of the parameter keys in the dictionary.
+    """
+    if 'param_names' in results_dict:
+        return [str(p) for p in results_dict['param_names']]
+    meta = ["cov", "prob", "chi2", "ndata", "ndf", "param_names"]
+    return [k for k in results_dict.keys() if not k.endswith("_err") and k not in meta]
+
+
 def load_mini_results(results_directory, filename='iminuit_results.npz', setup_config_fname=None, inf_config_fname=None):
     """ Load the chain, and all setup configs, from directory to be able to re-create or continue working
     with analysis."""
@@ -26,6 +38,8 @@ def load_mini_results(results_directory, filename='iminuit_results.npz', setup_c
     outfile = np.load(minires_fname)
     # turn outfile into a dictionary
     results_dict = {key: outfile[key] for key in outfile.files}
+    if 'param_names' in results_dict:
+        results_dict['param_names'] = [str(p) for p in results_dict['param_names']]
 
     # recreate the theory, posterior, and likelihood objects
     if setup_config_fname is None:
@@ -86,7 +100,11 @@ def plot_corner(results_dict,
 
     values = np.asarray([results_dict[par.name] for par in free_params])
     errors = np.asarray([results_dict[par.name+'_err'] for par in free_params])
-    cov = np.asarray(results_dict['cov'])
+    # reorder the covariance to follow free_params, which may be ordered differently
+    # from the parameters of the fit that produced results_dict
+    cov_names = _cov_param_names(results_dict)
+    cov_idx = [cov_names.index(par.name) for par in free_params]
+    cov = np.asarray(results_dict['cov'])[np.ix_(cov_idx, cov_idx)]
 
     for i in range(npar):
 
@@ -254,12 +272,8 @@ def plot_ellipse(
     # -------------------------
     # extract parameter list
     # -------------------------
-    # assumes covariance matches order of keys excluding meta fields
-    param_names = [
-        k for k in results_dict.keys()
-        if not k.endswith("_err")
-        and k not in ["cov", "prob", "chi2", "ndata", "ndf"]
-    ]
+    # order of the covariance rows / columns
+    param_names = _cov_param_names(results_dict)
 
     ix = param_names.index(pname_x)
     iy = param_names.index(pname_y)

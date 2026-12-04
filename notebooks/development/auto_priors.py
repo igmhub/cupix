@@ -14,7 +14,7 @@
 # ---
 
 # %%
-from cupix.likelihood.model_lya import get_priors_colore, get_priors_gadget, get_priors_gaikal
+from cupix.likelihood.model_lya import get_priors_colore, get_priors_gadget, get_priors_gaikwad
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.interpolate import CubicSpline, PchipInterpolator

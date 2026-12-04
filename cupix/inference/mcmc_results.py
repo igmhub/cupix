@@ -6,7 +6,7 @@ import yaml
 import copy
 from getdist import MCSamples, plots
 from lace.cosmo import cosmology
-from cupix.inference.sampling_funcs import prepare_free_parameters, add_derived, apply_gaussian_weights_2d
+from cupix.inference.sampling_funcs import prepare_free_parameters, add_derived, apply_gaussian_weights_2d, read_mcmc_settings
 from cupix.likelihood.config import Config
 from cupix.inference.inference_config import InferenceConfig
 from cupix.likelihood.theory import Theory
@@ -24,7 +24,7 @@ class MCMCResults:
         chain_z*.h5
         setup_config_mcmc*_z*.yaml
         inference_config_mcmc*_z*.yaml
-        mcmc_settings.yaml (optional)
+        mcmc_settings_z*.yaml (optional; older runs: mcmc_settings.yaml)
     """
     def __init__(self, directory, iz):
         self.directory = directory
@@ -170,14 +170,9 @@ class MCMCResults:
     def load_inf_config(self):
         for iz in self.iz:
             inf_config = InferenceConfig(self.inference_files[str(iz)])
-            # open mcmc settings to see if anything needs replacing
-            with open(self.mcmc_settings_files[str(iz)], "r") as f:
-                self.mcmc_settings[str(iz)] = yaml.safe_load(f)
-                
-            for key, value in inf_config.params_config.items():
-                # replace with key from mcmc_settings if it exists
-                if key in self.mcmc_settings[str(iz)]:
-                    inf_config.params_config[key] = self.mcmc_settings[str(iz)][key]
+            # sampler settings actually used (optional file; may differ from inf_config)
+            self.mcmc_settings[str(iz)] = read_mcmc_settings(self.directory, iz)
+            inf_config.samp_config.update(self.mcmc_settings[str(iz)])
             self.inf_configs[str(iz)] = inf_config
             # parameters held fixed in the run (the Posterior adds these to every evaluation)
             self.fixed_params[str(iz)] = dict(inf_config.post_config.get("fixed_params") or {})

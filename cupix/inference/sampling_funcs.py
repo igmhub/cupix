@@ -525,6 +525,24 @@ def record_mcmc_settings(outdir, nwalkers, max_nsteps, nburnin, iz):
         yaml.dump(settings, f)
 
 
+def read_mcmc_settings(chain_directory, iz):
+    """Read the sampler settings written by record_mcmc_settings (nwalkers, max_nsteps, nburnin).
+
+    Looks for mcmc_settings_z{iz}.yaml, then the older name mcmc_settings.yaml.
+    Returns an empty dictionary (with a warning) if neither exists.
+    """
+    for fname in (f"mcmc_settings_z{iz}.yaml", "mcmc_settings.yaml"):
+        path = os.path.join(chain_directory, fname)
+        if os.path.exists(path):
+            with open(path, "r") as f:
+                return yaml.safe_load(f) or {}
+    print(
+        f"No mcmc_settings_z{iz}.yaml or mcmc_settings.yaml found in {chain_directory}. "
+        "Will not be able to recover the settings used for the sampler."
+    )
+    return {}
+
+
 def create_output_directory(inf_config, runname):
     basedir = inf_config.samp_config.get(
         "outputs_dir", "/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/"
@@ -609,19 +627,9 @@ def load_mcmc_results(chain_directory, fname="chain.h5", inf_fname=None, setup_f
     )
     else:
         inf_config = InferenceConfig(os.path.join(chain_directory, inf_fname))
-    mcmc_extra = os.path.join(chain_directory, "mcmc_settings.yaml")
-    mcmc_settings = {}
-    if os.path.exists(mcmc_extra):
-        with open(mcmc_extra, "r") as f:
-            mcmc_settings = yaml.safe_load(f)
-    else:
-        print(
-            "No mcmc_settings.yaml found in the chain directory. Will not be able to recover the settings used for the sampler."
-        )
-    for key, value in inf_config.params_config.items():
-        # replace with key from mcmc_settings if it exists
-        if key in mcmc_settings:
-            inf_config.params_config[key] = mcmc_settings[key]
+    # sampler settings actually used (written by record_mcmc_settings, may differ from inf_config)
+    mcmc_settings = read_mcmc_settings(chain_directory, iz)
+    inf_config.samp_config.update(mcmc_settings)
 
     data = DESI_DR2(setup_config.data_config)
     

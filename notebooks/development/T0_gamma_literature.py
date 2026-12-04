@@ -14,7 +14,7 @@
 # ---
 
 # %% [markdown]
-# # Get $T_0$ and $\gamma$ from Gaikal et al
+# # Get $T_0$ and $\gamma$ from Gaikwad et al
 
 # %%
 import numpy as np

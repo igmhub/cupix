@@ -1,4 +1,5 @@
 import copy
+from warnings import warn
 import numpy as np
 from astropy.io import fits
 import pandas as pd
@@ -79,11 +80,11 @@ class LyaModel(object):
         else:
             raise ValueError("unknown default_lya_model", self.default_lya_model)
         
-        if 'gaikal' in self.default_lya_model.lower(): # fix particular params
-            prior_info_gaikal = get_priors_gaikal(z=self.z)
-            for par in prior_info_gaikal:
-                # replace with Gaikal+ 2021 values for T0 and gamma
-                igm_params[par] = prior_info_gaikal[par]['mean']
+        if 'gaikwad' in self.default_lya_model.lower(): # fix particular params
+            prior_info_gaikwad = get_priors_gaikwad(z=self.z)
+            for par in prior_info_gaikwad:
+                # replace with Gaikwad+ 2021 values for T0 and gamma
+                igm_params[par] = prior_info_gaikwad[par]['mean']
         
         # update parameters if present in config
         for par in igm_params:
@@ -275,13 +276,18 @@ class LyaModel(object):
         lya_params['kp_Mpc'] = lya_params.pop('kp')
         kvav = lya_params.pop('kvav')
         lya_params['kv_Mpc'] = np.exp( np.log(kvav) / lya_params['av'] )
-        if lya_params['bias'] > 0: # some versions of Forestflow might output a positive bias
-            lya_params['bias'] = -1.0 * lya_params['bias'] # change sign to match cupix convention
         if 'beta' not in lya_params:
             assert 'bias_eta' in lya_params, "beta or bias_eta must be in ff_params"
+            # compute beta = bias_eta * f / bias BEFORE any sign change of the bias:
+            # ForestFlow defines bias_eta = bias * beta / f, so bias and bias_eta share a sign
+            # convention, and flipping only the bias first would flip the sign of beta
             lya_params['beta'] = self.beta_from_b_eta(lya_params['bias_eta'], lya_params['bias'], cosmo=cosmo)
             # remove bias_eta
             lya_params.pop('bias_eta')
+        if np.any(np.asarray(lya_params['bias']) > 0): # some versions of Forestflow might output a positive bias
+            lya_params['bias'] = -1.0 * lya_params['bias'] # change sign to match cupix convention
+        if np.any(np.asarray(lya_params['beta']) < 0):
+            warn(f"Negative Lya beta={lya_params['beta']} from ForestFlow parameters; check the sign convention of bias / bias_eta.")
         return lya_params
 
 
@@ -338,8 +344,8 @@ def get_priors_gadget(z, model, verbose=False, extra_params=[]):
     
     return priors_dict
 
-def get_priors_gaikal(z):
-    """ Gaikal+ 2021 IGM parameters """
+def get_priors_gaikwad(z):
+    """ Gaikwad+ 2021 IGM parameters """
     # From Table 2 in https://arxiv.org/pdf/2009.00016:
     zs = np.array([2.2, 2.4, 2.6, 2.8])
     T0 = np.array([11000, 12750, 13500, 14750])
@@ -448,7 +454,7 @@ def no_conflicting_params(config):
     
     
     if 'default_lya_model' in config:
-        assert config['default_lya_model'] in ['best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal', 'best_fit_igm_from_gadget_plus_gaikal'], f"default_lya_model {config['default_lya_model']} not recognized. The options are None, 'best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal'"
+        no_unrecognized_default_models(config)
         # make sure the default lya model does not conflict with input parameters
         if 'igm' in config['default_lya_model']:
             for par in allowed_lya_params():
@@ -462,9 +468,25 @@ def no_conflicting_params(config):
             for igm_par in allowed_igm_params():
                 assert igm_par not in config, f"you cannot provide both lya parameter {par} and igm parameter {igm_par}"
 
+def allowed_default_lya_models():
+    """Single list of supported default_lya_model values, used by every check."""
+    return [
+        'best_fit_arinyo_from_p1d',
+        'best_fit_arinyo_from_colore',
+        'pressure_only_arinyo_from_colore',
+        'gadget_arinyo_central',
+        'best_fit_igm_from_p1d',
+        'best_fit_igm_from_p1d_plus_gaikwad',
+        'gadget_igm_central',
+        'best_fit_igm_from_gadget_plus_gaikwad',
+    ]
+
 def no_unrecognized_default_models(config):
     if 'default_lya_model' in config:
-        assert config['default_lya_model'] in ['best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'pressure_only_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal'], f"default_lya_model {config['default_lya_model']} not recognized. The options are None, 'best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal'"   
+        assert config['default_lya_model'] in allowed_default_lya_models(), (
+            f"default_lya_model {config['default_lya_model']} not recognized. "
+            f"The options are {allowed_default_lya_models()}"
+        )
 
 def lya_params_from_arinyo_params(ar_params):
     lya_params = ar_params.copy()
