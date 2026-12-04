@@ -5,6 +5,10 @@ from warnings import warn
 import h5py
 from cupix.utils.utils import get_path_repo
 
+# km_max_cut_AA must be at least this factor above the highest k_M used,
+# since truncating the window matrix in k_m biases the highest k_M bins
+KM_MAX_CUT_MIN_RATIO = 1.2
+
 
 class BaseDataPx(object):
     """Base class to store measurements of the cross power spectrum"""
@@ -86,8 +90,15 @@ class BaseDataPx(object):
 
         if theta_min_cut_arcmin is not None or theta_max_cut_arcmin is not None:
             self.limit_theta_range(theta_min_arcmin=theta_min_cut_arcmin, theta_max_arcmin=theta_max_cut_arcmin)
+        if km_max_cut_AA is not None and kM_max_cut_AA is None:
+            # keep the k_M bins far enough below the fine-k cut (see check_km_max_cut)
+            kM_max_cut_AA = km_max_cut_AA / KM_MAX_CUT_MIN_RATIO
+            print(f"km_max_cut_AA={km_max_cut_AA} given without kM_max_cut_AA: "
+                  f"setting kM_max_cut_AA = km_max_cut_AA/{KM_MAX_CUT_MIN_RATIO} = {kM_max_cut_AA:.4f}")
         if kM_min_cut_AA is not None or kM_max_cut_AA is not None:
             self.limit_k_M_range(k_min_AA=kM_min_cut_AA, k_max_AA=kM_max_cut_AA)
+        if km_max_cut_AA is not None:
+            self.check_km_max_cut(km_max_cut_AA, kM_max_cut_AA)
         if km_min_cut_AA is not None or km_max_cut_AA is not None:
             self.limit_k_m_range(k_min_AA=km_min_cut_AA, k_max_AA=km_max_cut_AA)
         # set theta centers
@@ -150,7 +161,8 @@ class BaseDataPx(object):
         new_V_ZaM = []
         for iz in range(self.Nz):
             if k_min_AA is None:
-                indices_M = np.where(self.k_M_edges[iz][:-1] <= k_max_AA)[0]
+                # keep only bins entirely below k_max (same as when both limits are given)
+                indices_M = np.where(self.k_M_edges[iz][1:] <= k_max_AA)[0]
             elif k_max_AA is None:
                 indices_M = np.where(self.k_M_edges[iz][:-1] >= k_min_AA)[0]
             else:
@@ -180,6 +192,25 @@ class BaseDataPx(object):
         
         return
 
+    def check_km_max_cut(self, km_max_cut_AA, kM_max_cut_AA=None):
+        """Make sure the fine-k cut leaves enough margin above the coarse-k cut.
+
+        Cutting the fine k_m modes truncates the window matrix U_ZaMn without
+        renormalising it, which biases the convolved theory in the highest k_M bins
+        unless km_max_cut_AA is well above them. The reference is the larger of
+        kM_max_cut_AA and the upper edge of the highest k_M bin kept.
+        """
+        top_kM_edge = max(float(np.asarray(edges)[-1]) for edges in self.k_M_edges)
+        reference = top_kM_edge if kM_max_cut_AA is None else max(kM_max_cut_AA, top_kM_edge)
+        required = KM_MAX_CUT_MIN_RATIO * reference
+        if km_max_cut_AA < required:
+            raise ValueError(
+                f"km_max_cut_AA={km_max_cut_AA} is too close to the k_M range used "
+                f"(kM_max_cut_AA={kM_max_cut_AA}, highest k_M edge kept={top_kM_edge:.4f}). "
+                f"km_max_cut_AA must be at least {KM_MAX_CUT_MIN_RATIO}x that, i.e. >= {required:.4f}, "
+                f"otherwise truncating the window matrix biases the theory in the highest k_M bins."
+            )
+
     def limit_k_m_range(self, k_min_AA=None, k_max_AA=None):
         """Limit the k range of the data to [k_min_AA, k_max_AA]"""
         """Eventually, I can have this more flexible to allow different k limits for each redshift"""
@@ -190,12 +221,14 @@ class BaseDataPx(object):
         new_k_m = []
         new_U_ZaMn = []
         for iz in range(self.Nz):
-            if k_min_AA is None:
-                indices_m = np.where(self.k_m[iz][:-1] <= k_max_AA)[0]
-            elif k_max_AA is None:
-                indices_m = np.where(self.k_m[iz][:-1] >= k_min_AA)[0]
-            else:
-                indices_m = np.where((self.k_m[iz][:-1] >= k_min_AA) & (self.k_m[iz][1:] <= k_max_AA))[0]
+            # k_m are the discrete FFT modes (not bin edges), so compare them directly
+            k_m = np.asarray(self.k_m[iz])
+            mask = np.ones_like(k_m, dtype=bool)
+            if k_min_AA is not None:
+                mask &= k_m >= k_min_AA
+            if k_max_AA is not None:
+                mask &= k_m <= k_max_AA
+            indices_m = np.where(mask)[0]
             if len(indices_m) == 0:
                 raise ValueError("No k bins found within the specified range.")
             new_k_m.append(self.k_m[iz][indices_m])
