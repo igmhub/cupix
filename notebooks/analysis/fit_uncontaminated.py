@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3
+#     display_name: cupix2
 #     language: python
-#     name: python3
+#     name: cupix2
 # ---
 
 # %% [markdown]
@@ -273,7 +273,7 @@ lines = [Line2D([0], [0], color='k', ls='solid'), Line2D([0], [0], color='k', ls
 labels_new = ['measurement on mocks', 'model']
 plt.legend(handles+lines, labels+labels_new)
 ax.set_ylabel(r'$P_\times^{\rm cont-fitted} / P_\times^{\rm true-cont} $', fontsize=18)
-ax.set_xlabel(r'$k_\parallel$ [1/Mpc]')
+ax.set_xlabel(r'$k_\parallel$ [\AA$^{-1}$]')
 ax.axvspan(0,0.046, color='grey', alpha=.2)
 plt.savefig("../../plots/distortion_fits.pdf", bbox_inches='tight')
 

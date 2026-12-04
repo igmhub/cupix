@@ -113,6 +113,7 @@ def plot_corner(results_dict,
                     label=true_val_label)
 
         ax.set_yticks([])
+        print(label_i)
         ax.set_xlabel(rf"${label_i}$")
 
         # -------------------------

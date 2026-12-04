@@ -274,7 +274,7 @@ class Likelihood(object):
             if extra_params is not None:
                 extra_theory_iA = extra_model_px[it_A]
                 ax[0].plot(k_M, extra_theory_iA*factor, color=colors[it_A], ls=':', linewidth=2)
-                ax[1].plot(k_M, (extra_theory_iA - theory_iA)/div, color=colors[it_A], ls=':', linewidth=2)
+                ax[1].plot(k_M, (self.data.Px_ZAM[self.iz, it_A, :] - extra_theory_iA)/div, color=colors[it_A], ls=':', linewidth=2)
 
 
         handles, labels = ax[0].get_legend_handles_labels()
@@ -319,12 +319,19 @@ class Likelihood(object):
         if include_chi2:
             chi2 = self.get_chi2(params=params)
             ndof = self.get_ndata() - n_free_p
-            ax[0].text(0.6, 0.9, rf'$\chi^2/n_\mathrm{{dof}}$ = {chi2:.1f}/{ndof}', transform=ax[0].transAxes, ha='right', va='top', fontsize='small')
+            if extra_params is None:
+                ax[0].text(0.6, 0.9, rf'$\chi^2/n_\mathrm{{dof}}$ = {chi2:.1f}/{ndof}', transform=ax[0].transAxes, ha='right', va='top', fontsize='small')
+            if extra_params is not None:
+                ax[0].text(0.6, 0.95, f'{theorylabel}:\n' + rf'$\chi^2/n_\mathrm{{dof}}$ = {chi2:.1f}/{ndof}', transform=ax[0].transAxes, ha='right', va='top', fontsize='small')
+            if extra_params is not None:
+                chi2 = self.get_chi2(params=extra_params)
+                ndof = self.get_ndata() - n_free_p
+                ax[0].text(0.6, 0.83, f'{extra_label}:\n' + rf'$\chi^2/n_\mathrm{{dof}}$ = {chi2:.1f}/{ndof}', transform=ax[0].transAxes, ha='right', va='top', fontsize='small')
         if xshade:
             for i in [0,1]:
                 ax[i].axvspan(xshade[0], xshade[1], color='k', alpha=.1)
         if yshade:
-            for i in [0,1]:
+            for i in [1]:
                 ax[i].axhspan(yshade[0], yshade[1], color='k', alpha=.1)
         if legend:
             fig.legend(handles=handles, loc="upper right", fontsize=12, ncol=ncols_leg) #[.3,.65]

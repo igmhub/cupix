@@ -183,7 +183,6 @@ class LyaModel(object):
     
     def emulate_lya_params(self, cosmo, igm_params):
         """Use emulator to translate IGM params and cosmo to Lya params"""
-        print("using emulator")
         # emu params include igm and cosmo params
         emu_params = {}
         emu_params['mF'] = igm_params['mF']
