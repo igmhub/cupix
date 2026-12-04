@@ -74,6 +74,6 @@ plt.clf()
 for it,theta in enumerate(theta_arc):
     px_has_signal = model_avg[it]>.001
     print(f"For theta={theta:.2f}, iz={it}, Assumption is {np.abs(np.average((model_center[it][px_has_signal]/model_avg[it][px_has_signal]-1)*100)):.2f} percent off")
-    
+
 
 # %%

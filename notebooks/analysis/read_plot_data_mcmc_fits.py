@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3
+#     display_name: cupix2
 #     language: python
-#     name: python3
+#     name: cupix2
 # ---
 
 # %% [markdown]
@@ -34,7 +34,7 @@ import h5py
 # Set the zs and choice of z
 
 # %%
-# izs = [0]
+# izs = [1,3]
 izs = [0,1,2,3]
 
 # %%
@@ -44,7 +44,7 @@ mode = 'igm' # 'arinyo'
 if mode=='arinyo':
     dir = f"/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261030_{mode}_paperbaseline_binfix"
 elif mode == 'igm':
-    dir = f"/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261124_{mode}_binfix_morefree"
+    dir = f"/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261127_{mode}_sscwr_tightest"
     # 20261015_{mode}_paperbaseline"
 
 # %% [markdown]
@@ -65,20 +65,27 @@ for iz in izs:
 
 # %%
 for iz in izs:# [0,1,2,3]:
-    chains.plot_chains(iz=iz, param_name='mF')
-    chains.plot_chains(iz=iz, param_name='sigT_Mpc')
-    chains.plot_chains(iz=iz, param_name='gamma')
+    # chains.plot_chains(iz=iz, param_name='mF')
+    # chains.plot_chains(iz=iz, param_name='sigT_Mpc')
+    # chains.plot_chains(iz=iz, param_name='gamma')
+    # chains.plot_chains(iz=iz, param_name='kF_Mpc')
+    chains.plot_prob(iz=iz)
+    # chains.plot_prob(iz=iz, ylim=[-185,-165])
 
 # %% [markdown]
 # Decide on nburnin from the previous plots, thin based on number of walkers
 
 # %%
-nburnin = 200
-thin = 4
+nburnin = 150
+thin = 6
+
+# %%
+chains.chain_bestfit_dict(1)
 
 # %%
 for iz in izs:  #[0,1,2,3]:
-    chains.plot_best_fit(iz=iz, nburnin=nburnin, thin=thin, include_probability=False, include_chi2=True, every_other_theta=True, ncols_leg=2)
+    chains.plot_best_fit(iz=iz, nburnin=nburnin, thin=thin, include_probability=True, include_chi2=True, every_other_theta=True, ncols_leg=2)
+
 
 # %%
 # load the original data and plot it underneath
@@ -103,11 +110,11 @@ chains.plot_best_fit_multiz(data=data, izs=izs, nburnin=nburnin, thin=thin,
                             show_unused_residuals=False)
 
 # %%
-thin = 6
+z = [2.2, 2.4, 2.6, 2.8]
 
 # %%
 for iz in izs:
-    chains.plot_contours(iz=iz, nburnin=nburnin, thin=thin, params_to_plot=['mF', 'T0', 'gamma', 'kF_Mpc', 'b_H','b_SiII','b_SiIII'], title=f"z={z[iz]}")
+    chains.plot_contours(iz=iz, nburnin=nburnin, thin=6, params_to_plot=['mF', 'T0', 'gamma', 'kF_Mpc', 'b_H','b_SiII','b_SiIII'], title=f"z={z[iz]}")
 
 # %%
 chains.chain_files
@@ -125,7 +132,7 @@ for iz, z in enumerate(zs):
 
         latex_table(results[iz]["chain_data"], nburnin=nburnin, thin=3, derived_pars=derived_params)
         plot_contours(results[iz]["chain_data"], results[iz]["free_params"], nburnin=nburnin, thin=4, theory=results[iz]['theory'],derived_pars=derived_params, show_priors=True, params_to_plot=["bias", "beta", "b_SiII", "b_SiIII", "b_H", "b_eff", "beta_eff"], show_bounds=True, title=f"z={z}")
-        
+
 
 # %%
 z_hiram = [2.13, 2.41, 2.81]

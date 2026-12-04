@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: cupix
+#     display_name: cupix2
 #     language: python
-#     name: cupix
+#     name: cupix2
 # ---
 
 # %%
@@ -29,14 +29,33 @@ from cupix.inference.free_parameter import FreeParameter
 from cupix.inference.posterior import Posterior
 from cupix.inference.minimize_posterior import Minimizer
 from cupix.inference.minimizer_funcs import plot_ellipse, plot_corner, load_mini_results
+from cupix.inference.mcmc_results import MCMCResults
 
 # %%
 # ls /global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/mocks/stacked_outputs/contaminated/
 
-# %%
-fname = "/global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/mocks/stacked_outputs/contaminated/contaminated_baseline_binned_out_bf3_px-zbins_4-thetabins_20_w_res_avg50_ncov.hdf5"
+# %% [markdown]
+# # Load the chains
 
-data = DESI_DR2(config = {'data_file':fname, 'kM_min_cut_AA': 0.03, 'kM_max_cut_AA':0.7, 'km_max_cut_AA':0.77, 'theta_min_cut_arcmin':30})
+# %%
+izs = [0]
+chaindir = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/mcmc_fits/20261201_cont_free6/"
+chains = MCMCResults(chaindir, izs)
+
+# %%
+nburnin=200
+thin=6
+for iz in izs:
+    chains.plot_best_fit(iz=iz, nburnin=nburnin, thin=thin, include_probability=True, include_chi2=True, every_other_theta=True, ncols_leg=2)
+    chains.plot_contours(iz=iz, nburnin=nburnin, thin=6, params_to_plot=['mF', 'T0', 'gamma', 'kF_Mpc', 'b_H','b_SiII','b_SiIII'], title=f"z={z[iz]}")
+
+# %%
+chains.chain_bestfit_dict(0)
+
+# %%
+fname = "/global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/mocks/stacked_outputs/contaminated/contaminated_bao_unblinding_binned_out_bf3_px-zbins_4-thetabins_20_w_res_avg50_ncov.hdf5"
+
+data = DESI_DR2(config = {'data_file':fname, 'kM_min_cut_AA': 0.00, 'kM_max_cut_AA':1.0, 'km_max_cut_AA':1.1, 'theta_min_cut_arcmin':15})
 zs = data.z
 
 # %%
@@ -61,24 +80,45 @@ for iz, z in enumerate(zs):
 
 
 # %%
-largescale_results[2]['bias'], largescale_results[2]['beta']
+
+for iz in izs:
+    print(largescale_results[iz]['bias'], largescale_results[iz]['beta'])
+    chain_bias[iz] = chains.chain_bestfit_dict(iz)['bias']
+    chain_beta[iz] = chains.chain_bestfit_dict(iz)['beta']
 
 # %%
-ylim = [-0.0005, 0.025]
-for iz in [2]:
+(data.k_M_centers_AA[0]+data.k_M_centers_AA[1])/2.
+
+# %%
+ylim = [-0.00001, 0.00025]
+ylim2 = [-20, 20]
+xlim = [0,.4]
+for iz in izs:
     # plot Px with large-scale bias and beta, then apply b_X and b_H from mcmc run
-    likes_uncont[iz].plot_px(params={'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 'b_H':0, 'b_X':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Best fit without contaminants", title=f"z={theories[iz].z}", datalabel="Uncontaminated mocks", include_probability=False, ylim2=[-5,15], connect_residuals=True, ylim=ylim)
-    likes[iz].plot_px(params={'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 'b_H':0, 'b_X':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Best fit from uncontaminated", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False, ylim2=[-5,15], connect_residuals=True, ylim=ylim)
+    # likes_uncont[iz].plot_px(params={'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 'b_H':0, 'b_SiII':0, 'b_SiIII':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Best fit without contaminants", title=f"z={theories[iz].z}", datalabel="Uncontaminated mocks", include_probability=False, ylim2=[-5,15], connect_residuals=True, ylim=ylim)
+    # likes[iz].plot_px(params={'bias':chains.chain_bestfit_dict(iz)['bias'], 'beta':chains.chain_bestfit_dict(iz)['beta'], 'b_H':0, 'b_H':0, 'b_SiII':0, 'b_SiIII':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Best fit without contaminants", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False, ylim2=ylim2, connect_residuals=True, ylim=ylim)
+    # likes[iz].plot_px(params={'bias':chains.chain_bestfit_dict(iz)['bias'], 'beta':chains.chain_bestfit_dict(iz)['beta'], 'b_H':chains.chain_bestfit_dict(iz)['b_H'], 'b_SiII':0, 'b_SiIII':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Best fit with HCDs", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False, ylim2=[-5,15], connect_residuals=True, ylim=ylim)
+    # likes[iz].plot_px(params={'bias':chains.chain_bestfit_dict(iz)['bias'], 'beta':chains.chain_bestfit_dict(iz)['beta'], 'b_H':chains.chain_bestfit_dict(iz)['b_H'], 'b_SiII':chains.chain_bestfit_dict(iz)['b_SiII'], 'b_SiIII':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Best fit with HCDs", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False, ylim2=[-5,15], connect_residuals=True, ylim=ylim)
+    # likes[iz].plot_px(params={'bias':chains.chain_bestfit_dict(iz)['bias'], 'beta':chains.chain_bestfit_dict(iz)['beta'], 'b_H':chains.chain_bestfit_dict(iz)['b_H'], 
+    #                 'b_SiII':chains.chain_bestfit_dict(iz)['b_SiII'], 'b_SiIII':chains.chain_bestfit_dict(iz)['b_SiIII']}, include_chi2=True, every_other_theta=False,
+    #                   multiply_by_k2=True, xlim=xlim, theorylabel="With contaminants", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False,
+    #                   ylim2=ylim2, connect_residuals=True, ylim=ylim, extra_params = {'bias':chains.chain_bestfit_dict(iz)['bias'], 'beta':chains.chain_bestfit_dict(iz)['beta'], 
+    #                                                                                   'b_H':0, 'b_SiII':0, 'b_SiIII':0},
+    #                   extra_label = "Without contaminants",
+    #                   plot_fname="../../plots/contmock_fit_with_without_contaminants",
+    #                   xshade=[0,0.0345]
+    #                  )
 
-    
-    likes[iz].plot_px(params={'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 'b_H':-0.02, 'beta_H':0.7, 'b_X':0, 'beta_X':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Incl. HCD model", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False, ylim2=[-5,15], connect_residuals=True, ylim=ylim)
-    # likes[iz].plot_px(params={'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 'b_H':-0.02, 'beta_H':0.5, 'b_X':-.005, 'beta_X':1.5}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.5], theorylabel="Metal + HCD", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False, ylim2=[-10,10], connect_residuals=True)
-    likes[iz].plot_px(params={'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 'b_H':-0.02, 'beta_H':0.5, 'b_X':-.006, 'beta_X':1.}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Incl. HCD model + metals", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False, ylim2=[-5,15], connect_residuals=True, ylim=ylim)
+    likes[iz].plot_px(params={'bias':chains.chain_bestfit_dict(iz)['bias'], 'beta':chains.chain_bestfit_dict(iz)['beta'], 'b_H':chains.chain_bestfit_dict(iz)['b_H'], 
+                    'b_SiII':chains.chain_bestfit_dict(iz)['b_SiII'], 'b_SiIII':chains.chain_bestfit_dict(iz)['b_SiIII']}, include_chi2=True, every_other_theta=False,
+                      multiply_by_k2=True, xlim=xlim, theorylabel="With contaminants", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False,
+                      ylim2=ylim2, connect_residuals=True, ylim=ylim, extra_params = {'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 
+                                                                                      'b_H':0, 'b_SiII':0, 'b_SiIII':0},
+                      extra_label = "Without contaminants",
+                      plot_fname="../../plots/contmock_fit_with_without_contaminants",
+                      xshade=[0,0.0345], yshade=[-3,3]
+                     )
 
-
-
-
-    # likes[iz].plot_px(params={'bias':largescale_results[iz]['bias'], 'beta':largescale_results[iz]['beta'], 'b_H':-0.0186, 'b_X':0}, include_chi2=True, every_other_theta=False, multiply_by_k=True, xlim=[0,.3], theorylabel="Only HCDs", title=f"z={theories[iz].z}", datalabel="Contaminated mocks", include_probability=False)
 
 # %% [markdown]
 # ## Now try for small oscillations
