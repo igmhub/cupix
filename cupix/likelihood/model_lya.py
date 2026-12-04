@@ -102,9 +102,9 @@ class LyaModel(object):
             if 'pressure_only' in self.default_lya_model.lower():
                 ff_params['q1'] = 0.0
                 ff_params['q2'] = 0.0
-                if self.z == 2.2:
+                if np.isclose(self.z, 2.2):
                     ff_params['kp'] = 0.325
-                elif self.z == 2.4:
+                elif np.isclose(self.z, 2.4):
                     ff_params['kp'] = 0.315
                 else:
                     ff_params['kp'] = 0.300
@@ -362,9 +362,9 @@ def get_priors_gaikal(z):
     gamma_err_interp = np.interp(z, zs, gamma_errs)
     priors_dict = {'sigT_Mpc':{}, 'gamma':{}}
     priors_dict['sigT_Mpc']['mean'] = sigT_Mpc
-    priors_dict['sigT_Mpc']['std'] = T0_err_interp
-    priors_dict['sigT_Mpc']['min'] = T0_interp - 5*sigT_Mpc_err
-    priors_dict['sigT_Mpc']['max'] = T0_interp + 5*sigT_Mpc_err
+    priors_dict['sigT_Mpc']['std'] = sigT_Mpc_err
+    priors_dict['sigT_Mpc']['min'] = sigT_Mpc - 5*sigT_Mpc_err
+    priors_dict['sigT_Mpc']['max'] = sigT_Mpc + 5*sigT_Mpc_err
     priors_dict['gamma']['mean'] = gamma_interp
     priors_dict['gamma']['std'] = gamma_err_interp
     priors_dict['gamma']['min'] = gamma_interp - 5*gamma_err_interp
@@ -373,7 +373,7 @@ def get_priors_gaikal(z):
     return priors_dict
 
 def get_priors_colore(z, as_lyaparams=False):
-    assert z in [2.2, 2.4, 2.6, 2.8], "We only have CoLoRe fits for redshifts in [2.2, 2.4, 2.6, 2.8]"
+    assert np.any(np.isclose(z, [2.2, 2.4, 2.6, 2.8])), f"We only have CoLoRe fits for redshifts in [2.2, 2.4, 2.6, 2.8], got z={z}"
     ff_parnames = ['bias', 'beta', 'q1', 'kvav', 'av', 'bv', 'kp', 'q2']
     # Load Laura's CF fits for all redshifts
     priors_dict = {}

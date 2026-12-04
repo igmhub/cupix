@@ -84,6 +84,31 @@ def get_latex_label(parname):
         return parname
 
 
+def get_p1d_arinyo_priors_cupix(z):
+    """DESI DR1 P1D Arinyo priors from ForestFlow, converted to cupix parameter names.
+
+    ForestFlow uses kp and kvav = kv**av, while cupix uses kp_Mpc and kv_Mpc.
+    kp_Mpc is a rename. For kv_Mpc the mean is kvav**(1/av) evaluated at the mean
+    kvav and av, which is the value the theory uses by default
+    (LyaModel.lya_params_from_forestflow_params), and the std is computed from
+    kvav**(1/av) for each prior sample.
+    Returns a dict with 'mean' and 'std' sub-dictionaries keyed by cupix names.
+    """
+    ff_priors, ff_samples = priors.get_arinyo_priors(z=z, tag="DESI_DR1_P1D", return_all=True)
+    out = {"mean": {}, "std": {}}
+    for par in ff_priors["mean"]:
+        if par in ("kp", "kvav"):
+            continue
+        out["mean"][par] = ff_priors["mean"][par]
+        out["std"][par] = ff_priors["std"][par]
+    out["mean"]["kp_Mpc"] = ff_priors["mean"]["kp"]
+    out["std"]["kp_Mpc"] = ff_priors["std"]["kp"]
+    out["mean"]["kv_Mpc"] = ff_priors["mean"]["kvav"] ** (1.0 / ff_priors["mean"]["av"])
+    kv_samples = ff_samples["kvav"] ** (1.0 / ff_samples["av"])
+    out["std"]["kv_Mpc"] = np.interp(z, ff_samples["zs"], np.std(kv_samples, axis=0))
+    return out
+
+
 def prepare_free_parameters(
     free_param_names, theory, theory_config, shift_ini=0.05, params_config={}
 ):
@@ -106,16 +131,21 @@ def prepare_free_parameters(
         if par in allowed_lya_params() or par in allowed_igm_params()
     ]
     
-    # input default values. # uniform priors only for the moment, don't add in Gaussian ones in case the user intent is not to include Gaussian priors.
+    # input default values. For the p1d models, Gaussian priors (mean, std from DESI DR1 P1D)
+    # are attached by default; set add_gauss: False in params_config to remove them.
     if "p1d" in default_lya_model.lower():
         if "igm" in default_lya_model.lower():
             prior_info = priors.get_IGM_priors(z=z, tag="DESI_DR1_P1D")
         elif "arinyo" in default_lya_model.lower():
-            prior_info = priors.get_arinyo_priors(z=z, tag="DESI_DR1_P1D")
+            prior_info = get_p1d_arinyo_priors_cupix(z=z)
         for parname in free_param_names_lyaigm:
+            min_value = prior_info["mean"][parname] - 5 * prior_info["std"][parname]
+            if parname in ("kv_Mpc", "kp_Mpc"):
+                # these scales must stay positive, or the theory returns NaN
+                min_value = max(min_value, 0.01 * prior_info["mean"][parname])
             this_param = FreeParameter(
                 name=parname,
-                min_value=prior_info["mean"][parname] - 5 * prior_info["std"][parname],  # note that this is only used in minimizer
+                min_value=min_value,  # note that this is only used in minimizer
                 max_value=prior_info["mean"][parname] + 5 * prior_info["std"][parname],  # note that this is only used in minimizer
                 ini_value=prior_info["mean"][parname]
                 + shift_ini * prior_info["mean"][parname] * np.random.choice([-1, 1]),
@@ -218,13 +248,17 @@ def prepare_free_parameters(
     return free_params_list
  
  
-def add_derived(gdsamples, free_params, derived_pars, theory):
+def add_derived(gdsamples, free_params, derived_pars, theory, fixed_params=None):
     """Add derived parameters to a getdist MCSamples object.
- 
+
     free_params must be the FULL list of free parameters of the chain (not just
     the ones being plotted). Chain columns are matched by name, so ordering and
     extra columns do not matter.
+    fixed_params: dictionary of parameters held fixed in the run (posterior
+    fixed_params). Parameters not in the chain are taken from here, and
+    otherwise from the theory defaults.
     """
+    fixed_params = dict(fixed_params or {})
     derived_pars = list(derived_pars or [])
     if not derived_pars:
         return gdsamples
@@ -238,22 +272,31 @@ def add_derived(gdsamples, free_params, derived_pars, theory):
     X = gdsamples.samples  # snapshot of the original columns
  
     def get(name):
-        if name not in col:
-            raise KeyError(f"'{name}' is needed for derived parameters but is not in the chain")
-        return X[:, col[name]]
+        """Chain column if free, else the fixed value, else the theory default."""
+        if name in col:
+            return X[:, col[name]]
+        if name in fixed_params:
+            return np.full(X.shape[0], fixed_params[name])
+        if theory is not None:
+            try:
+                return np.full(X.shape[0], theory.get_param(name))
+            except ValueError:
+                pass
+        raise KeyError(f"'{name}' is needed for derived parameters but is not in the chain, "
+                       f"the fixed parameters, or the theory defaults")
  
     # skip anything already present (avoids duplicate columns)
     todo = [d for d in derived_pars if d not in col]
  
     # ---- bias-like parameters -------------------------------------------
     if "b_eff" in todo or "beta_eff" in todo:
-        # b_eff = bias + b_H, beta_eff = (bias*beta + b_H*beta_H) / b_eff, beta_H = 0.5
+        # b_eff = bias + b_H, beta_eff = (bias*beta + b_H*beta_H) / b_eff
         bias, b_H = get("bias"), get("b_H")
         b_eff = bias + b_H
         if "b_eff" in todo:
             gdsamples.addDerived(b_eff, name="b_eff", label=r"b_\mathrm{eff}")
         if "beta_eff" in todo:
-            beta_eff = (bias * get("beta") + b_H * 0.5) / b_eff
+            beta_eff = (bias * get("beta") + b_H * get("beta_H")) / b_eff
             gdsamples.addDerived(beta_eff, name="beta_eff", label=r"\beta_\mathrm{eff}")
  
     # ---- temperature ----------------------------------------------------
@@ -277,7 +320,7 @@ def add_derived(gdsamples, free_params, derived_pars, theory):
         Delta2_arr = np.empty(X.shape[0])
         np_arr = np.empty(X.shape[0])
         for i, row in enumerate(X):
-            params_i = {n: row[k] for n, k in zip(free_names, idx)}
+            params_i = {**fixed_params, **{n: row[k] for n, k in zip(free_names, idx)}}
             cosmo_i = theory.get_cosmology(params=params_i)
             linP_i = cosmo_i.get_linP_Mpc_params(theory.z, kp_Mpc=0.7)
             Delta2_arr[i] = linP_i["Delta2_p"]

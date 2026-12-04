@@ -46,6 +46,7 @@ class MCMCResults:
         self.likelihoods = {}
         self.freepars = {}
         self.mcsamples = {}
+        self.fixed_params = {}
 
         # find all the setup and inference file, assume 1 per "z{iz}" pattern
         for iz in self.iz:
@@ -178,6 +179,15 @@ class MCMCResults:
                 if key in self.mcmc_settings[str(iz)]:
                     inf_config.params_config[key] = self.mcmc_settings[str(iz)][key]
             self.inf_configs[str(iz)] = inf_config
+            # parameters held fixed in the run (the Posterior adds these to every evaluation)
+            self.fixed_params[str(iz)] = dict(inf_config.post_config.get("fixed_params") or {})
+
+    def get_bestfit_params(self, iz, nburnin=300, thin=3):
+        """Best-fit free parameters plus the run's fixed parameters, as used in the fit."""
+        bestfit_dict = self.chain_bestfit_dict(iz=iz, nburnin=nburnin, thin=thin)
+        params = dict(self.fixed_params[str(iz)])
+        params.update({p.name: bestfit_dict[p.name] for p in self.freepars[str(iz)]})
+        return params
             
     
     def load_theories_likelihoods(self):
@@ -259,7 +269,8 @@ class MCMCResults:
         # only compute the derived parameters that are actually plotted
         derived_needed = [d for d in params_to_plot if d not in par_by_name]
         if derived_needed:
-            gdsamples = add_derived(gdsamples, self.freepars[str(iz)], derived_needed, self.theories[str(iz)])
+            gdsamples = add_derived(gdsamples, self.freepars[str(iz)], derived_needed, self.theories[str(iz)],
+                                    fixed_params=self.fixed_params[str(iz)])
             # set this as new samples object in case needed again
             self.mcsamples[str(iz)] = gdsamples
         
@@ -388,7 +399,8 @@ class MCMCResults:
             # add derived parameters if not already stored
             derived_needed = [d for d in derived_pars if d not in p.names]
             if derived_needed:
-                self.mcsamples[str(iz)] = add_derived(self.mcsamples[str(iz)], self.freepars[str(iz)], derived_needed, self.theories[str(iz)])
+                self.mcsamples[str(iz)] = add_derived(self.mcsamples[str(iz)], self.freepars[str(iz)], derived_needed, self.theories[str(iz)],
+                                                      fixed_params=self.fixed_params[str(iz)])
             # table = samples.getTable(include_bestfit=True)
             for param in self.mcsamples[str(iz)].getParamNames().list():
                 print(self.mcsamples[str(iz)].getInlineLatex(param))
@@ -403,9 +415,8 @@ class MCMCResults:
                       title=None, ylim2=None, every_other_theta=False, connect_residuals=True,
                       extra_data = None, ncols_leg=None, xshade=None, yshade=None):
         """Plot the best fit theory and data."""
-        bestfit_dict = self.chain_bestfit_dict(iz=iz, nburnin=nburnin, thin=thin)
         likelihood = self.likelihoods[str(iz)]
-        bf_params = {p.name: bestfit_dict[p.name] for p in self.freepars[str(iz)]}
+        bf_params = self.get_bestfit_params(iz, nburnin=nburnin, thin=thin)
         likelihood.plot_px(params=bf_params, include_chi2=include_chi2, every_other_theta=every_other_theta, include_probability=include_probability, multiply_by_k=multiply_by_k, xlim=xlim, ylim=ylim, ylim2=ylim2, theorylabel=theorylabel, datalabel=datalabel, title=title,
                            n_free_p=len(self.freepars[str(iz)]), connect_residuals=connect_residuals, extra_data=extra_data,
                            ncols_leg=ncols_leg, xshade=xshade, yshade=yshade)
@@ -431,8 +442,7 @@ class MCMCResults:
         params = {}
         n_free_p = {}
         for iz in izs:
-            bestfit_dict = self.chain_bestfit_dict(iz=iz, nburnin=nburnin, thin=thin)
-            params[iz] = {p.name: bestfit_dict[p.name] for p in self.freepars[str(iz)]}
+            params[iz] = self.get_bestfit_params(iz, nburnin=nburnin, thin=thin)
             n_free_p[iz] = len(self.freepars[str(iz)])
         if save:
             if outdir is None:

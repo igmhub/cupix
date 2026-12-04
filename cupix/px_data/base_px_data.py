@@ -204,10 +204,11 @@ class BaseDataPx(object):
         reference = top_kM_edge if kM_max_cut_AA is None else max(kM_max_cut_AA, top_kM_edge)
         required = KM_MAX_CUT_MIN_RATIO * reference
         if km_max_cut_AA < required:
-            raise ValueError(
+            # a warning rather than an error, so that older fits using a smaller margin can still be read
+            warn(
                 f"km_max_cut_AA={km_max_cut_AA} is too close to the k_M range used "
                 f"(kM_max_cut_AA={kM_max_cut_AA}, highest k_M edge kept={top_kM_edge:.4f}). "
-                f"km_max_cut_AA must be at least {KM_MAX_CUT_MIN_RATIO}x that, i.e. >= {required:.4f}, "
+                f"km_max_cut_AA should be at least {KM_MAX_CUT_MIN_RATIO}x that, i.e. >= {required:.4f}, "
                 f"otherwise truncating the window matrix biases the theory in the highest k_M bins."
             )
 

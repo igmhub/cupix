@@ -6,7 +6,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.5
+#       jupytext_version: 1.19.6
 #   kernelspec:
 #     display_name: cupix2
 #     language: python
@@ -34,7 +34,7 @@ import copy
 zs = [2.2, 2.4, 2.6, 2.8]
 
 # %%
-# ls /pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261204_trucont_bias_beta_kp_dropk1 -lrth
+# ls /pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261204*
 
 
 # %%
@@ -44,8 +44,8 @@ freepars_single_mock = []
 theories_single_mock = []
 likes_single_mock = []
 for iz in [0,1,2,3]:
-    results_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20260914_trucont_bias_beta_kp/"
-    results_dict, free_params, data, cosmo, theory, like, setup_config, inf_config = load_mini_results(results_directory, filename=f"iminuit_results_{iz}.npz", setup_config_fname=f"setup_config_mini_z{iz}.yaml", inf_config_fname=f"inference_config_mini.yaml")
+    results_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261204_trucont_bias_beta_kp_dropk1_singlemock/"
+    results_dict, free_params, data, cosmo, theory, like, setup_config, inf_config = load_mini_results(results_directory, filename=f"iminuit_results_{iz}.npz", setup_config_fname=f"setup_config_mini_z{iz}.yaml", inf_config_fname=f"inference_config_mini_z{iz}.yaml")
     results_single_mock.append(results_dict)
     freepars_single_mock.append(free_params)
     theories_single_mock.append(theory)
@@ -110,7 +110,7 @@ for iz in [0,1,2,3]:
         true_val_label = r"`Truth', $\xi_{{3D}}$ fits"
         trucont_label = "True-cont. stack"
         fitted_label = "Fitted-cont. stack"
-        data_like = r'DR2-like 1$\sigma$'
+        data_like = r'DR2-like 2$\sigma$'
         xlabel=""
     if iz == 1:
         # xrange = [-.17,-0.09]
