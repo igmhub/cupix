@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: cupix2
+#     display_name: Python 3
 #     language: python
-#     name: cupix2
+#     name: python3
 # ---
 
 # %% [markdown]
@@ -23,6 +23,8 @@ from cupix.inference.minimizer_funcs import plot_ellipse, plot_corner, load_mini
 from cupix.likelihood.theory import Theory
 import matplotlib.pyplot as plt
 import copy
+from getdist import MCSamples, plots
+import h5py as h5
 # %load_ext autoreload
 # %autoreload 2
 
@@ -32,24 +34,6 @@ import copy
 
 # %%
 zs = [2.2, 2.4, 2.6, 2.8]
-
-# %%
-# ls /pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261204*
-
-
-# %%
-# errors from 'single mock' without /sqrt(50) rescaling on the mocks
-results_single_mock = []
-freepars_single_mock = []
-theories_single_mock = []
-likes_single_mock = []
-for iz in [0,1,2,3]:
-    results_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261204_trucont_bias_beta_kp_dropk1_singlemock/"
-    results_dict, free_params, data, cosmo, theory, like, setup_config, inf_config = load_mini_results(results_directory, filename=f"iminuit_results_{iz}.npz", setup_config_fname=f"setup_config_mini_z{iz}.yaml", inf_config_fname=f"inference_config_mini_z{iz}.yaml")
-    results_single_mock.append(results_dict)
-    freepars_single_mock.append(free_params)
-    theories_single_mock.append(theory)
-    likes_single_mock.append(like)
 
 # %%
 results_uncont = [None] * 4
@@ -64,7 +48,7 @@ likes_trucont = [None] * 4
 
 
 for iz in [0,1,2,3]:
-    results_stack_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20260918_uncont_fix_cont/"
+    results_stack_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261215_uncont_bias_beta_kp/"
     if os.path.exists(results_stack_directory+f'iminuit_results_{iz}.npz'):
         # input the results from minimizer_pipeline.py here.
         results_dict, free_params, data, cosmo, theory, like, setup_config, inf_config = load_mini_results(results_stack_directory, filename=f"iminuit_results_{iz}.npz", setup_config_fname=f"setup_config_mini_z{iz}.yaml", inf_config_fname=f"inference_config_mini_z{iz}.yaml")
@@ -72,7 +56,7 @@ for iz in [0,1,2,3]:
         freepars_uncont[iz] = free_params
         theories_uncont[iz] = theory
         likes_uncont[iz] = like
-    results_stack_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261204_trucont_bias_beta_kp_dropk1/"
+    results_stack_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20261208_trucont_bias_beta_kp/"
     if os.path.exists(results_stack_directory+f'iminuit_results_{iz}.npz'):
         
         
@@ -83,12 +67,98 @@ for iz in [0,1,2,3]:
         likes_trucont[iz] = like
 
 # %%
-plot_corner(results_trucont[1], freepars_trucont[1], show_truth=False)
+# ls /pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261030_arinyo_paperbaseline_binfix/
 
 # %%
-iz = 1
-results_trucont[iz]
+import os
+import numpy as np
+import h5py as h5
+import yaml
+from getdist import MCSamples
 
+# errors from DR2 data inference
+data_fits = "/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261030_arinyo_paperbaseline_binfix/"
+dr2_chain_fname = lambda iz: f"chain_z{iz}.h5"   # <-- adjust to the actual per-z file names in data_fits
+
+# plot_ellipse draws Delta chi^2 = 1, 4 ellipses (enclosing 39.3% / 86.5% in 2D);
+# use the same mass levels for the MCMC so sizes are directly comparable.
+# dr2_contour_mass = [1 - np.exp(-0.5 * s**2) for s in (1, 2)]
+# just use regular, they are such different size anyway
+dr2_contour_mass = [0.68, 0.95]
+def load_dr2_samples(iz, default_burnin_frac=0.3):
+    """Read a chain saved as h5 ('chain' dataset of shape (nsteps, nwalkers, npar),
+    parameter names in attrs['gdnames']) and return a getdist MCSamples."""
+    with h5.File(os.path.join(data_fits, dr2_chain_fname(iz)), "r") as f:
+        chain = f["chain"][:]
+        names = [n.decode() if isinstance(n, bytes) else str(n) for n in f.attrs["gdnames"]]
+
+    # burn-in: use the value recorded by the run if it's there, else a fixed fraction
+    nburnin = 200
+    
+    flat = chain[nburnin:].reshape(-1, chain.shape[-1])
+    # thin
+    thin = 5
+    flat = flat[::thin]
+    return MCSamples(samples=flat, names=names)
+
+def plot_dr2_contours(ax, iz, px="bias", py="beta", color="black", label=None, center=None):
+    """center: dict with px, py values to recentre the posterior mean on (e.g. true_vals).
+    Only the position changes; the shape and size of the contours stay the same."""
+    samples = load_dr2_samples(iz)
+    dens = samples.get2DDensity(px, py)
+    levels = np.sort(dens.getContourLevels(dr2_contour_mass))
+    x, y = dens.x, dens.y
+    if center is not None:
+        x = x - samples.mean(px) + center[px]
+        y = y - samples.mean(py) + center[py]
+    ax.contour(x, y, dens.P, levels=levels, colors=color,
+               linestyles=["--", "-"], linewidths=1.2)   # outer dashed, inner solid
+    if label is not None:
+        ax.plot([], [], color=color, lw=1.2, label=label)   # legend proxy
+    # get xlim and ylim a bit outside the contours, trimming outliers
+    xmin, xmax = np.percentile(x, [0.5, 99.5])
+    ymin, ymax = np.percentile(y, [0.5, 99.5])
+    xrange = [xmin - 0.05*(xmax-xmin), xmax + 0.05*(xmax-xmin)]
+    yrange = [ymin - 0.05*(ymax-ymin), ymax + 0.05*(ymax-ymin)]
+    return xrange, yrange
+
+fig, ax = plt.subplots(nrows=2, ncols=2, sharex=False, sharey=False, figsize=[8,8])
+
+for iz in [0,1,2,3]:
+    true_val_label = None
+    trucont_label = None
+    fitted_label = None
+    data_like = None
+    dr2_label = None
+    n = iz % 2
+    m = iz // 2
+    true_vals = {'bias':theories_trucont[iz].get_param('bias'), 'beta':theories_trucont[iz].get_param('beta'), 'kp':theories_trucont[iz].get_param('kp_Mpc')}
+    xsigma = 15
+    if iz == 0:
+        true_val_label = r"'Truth', $\xi_{{3D}}$ fits"
+        trucont_label = "True-cont. stack"
+        fitted_label = "Fitted-cont. stack"
+        data_like = r'DR2-like 2$\sigma$'
+        dr2_label = "DR2 data (MCMC)"
+        xlabel=""
+    
+    
+    # xrange = [true_vals['bias'] - xsigma*results_uncont[iz]['bias_err'], true_vals['bias'] + xsigma*results_uncont[iz]['bias_err']]
+    # yrange = [true_vals['beta'] - xsigma*results_uncont[iz]['beta_err'], true_vals['beta'] + xsigma*results_uncont[iz]['beta_err']]
+    if iz==2 or iz==3:
+        xlabel="$b$"
+    if iz == 0 or iz == 2:
+        ylabel = r'$\beta$'
+    else:
+        ylabel = ""
+
+    # DR2 MCMC contours first, so they're in the legend and in the file saved by plot_ellipse below
+    xrange, yrange = plot_dr2_contours(ax[m,n], iz, color="black", label=dr2_label, center=true_vals)
+    if iz==1:
+        xrange = [-.17, -.11]
+        yrange = [1.1, 2.1]
+    plot_ellipse(results_trucont[iz], 'bias','beta', color="green", label=trucont_label, title=f"z={zs[iz]}", ylabel=ylabel, xlabel=xlabel,  ax=ax[m,n], xlim=xrange, ylim=yrange)
+    plot_ellipse(results_uncont[iz], 'bias','beta',  true_vals=true_vals, true_val_label=true_val_label, color="orange", label=fitted_label, ylabel=ylabel, xlabel=xlabel, ax=ax[m,n], xlim=xrange, ylim=yrange, outdir='../../plots', outfile='4z_biasbeta_mock_trucont_fitted_toxi3d.pdf')
 
 # %%
 fig, ax = plt.subplots(nrows=2, ncols=2, sharex=False, sharey=False, figsize=[8,8])
@@ -102,9 +172,6 @@ for iz in [0,1,2,3]:
     n = iz % 2
     m = iz // 2
     true_vals = {'bias':theories_trucont[iz].get_param('bias'), 'beta':theories_trucont[iz].get_param('beta'), 'kp':theories_trucont[iz].get_param('kp_Mpc')}
-    results_single_mock_shifted = copy.deepcopy(results_single_mock[iz])
-    results_single_mock_shifted['bias'] = true_vals['bias']
-    results_single_mock_shifted['beta'] = true_vals['beta']
     
     if iz == 0:
         true_val_label = r"`Truth', $\xi_{{3D}}$ fits"
@@ -129,10 +196,10 @@ for iz in [0,1,2,3]:
         ylabel = r'$\beta$'
     else:
         ylabel = ""
-    plot_ellipse(results_single_mock_shifted, 'bias','beta',  color="blue", ylabel=ylabel, xlabel=xlabel, linestyle='dashed', fill=False, nsig=2, include_point=False, label=data_like, ax=ax[m,n], xlim=xrange, ylim=yrange)
+    
     plot_ellipse(results_trucont[iz], 'bias','beta', color="green", label=trucont_label, title=f"z={zs[iz]}", ylabel=ylabel, xlabel=xlabel,  ax=ax[m,n], xlim=xrange, ylim=yrange)
     plot_ellipse(results_uncont[iz], 'bias','beta',  true_vals=true_vals, true_val_label=true_val_label, color="orange", label=fitted_label, ylabel=ylabel, xlabel=xlabel, ax=ax[m,n], xlim=xrange, ylim=yrange, outdir='../../plots', outfile='4z_biasbeta_mock_trucont_fitted_toxi3d.pdf')
-    # plot a contour of the single mock results
+    # plot a contour of the single mock results        
 
 
 # %%

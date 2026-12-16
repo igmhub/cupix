@@ -226,9 +226,9 @@ class BaseDataPx(object):
             k_m = np.asarray(self.k_m[iz])
             mask = np.ones_like(k_m, dtype=bool)
             if k_min_AA is not None:
-                mask &= k_m >= k_min_AA
+                mask &= np.abs(k_m) >= k_min_AA
             if k_max_AA is not None:
-                mask &= k_m <= k_max_AA
+                mask &= np.abs(k_m) <= k_max_AA
             indices_m = np.where(mask)[0]
             if len(indices_m) == 0:
                 raise ValueError("No k bins found within the specified range.")

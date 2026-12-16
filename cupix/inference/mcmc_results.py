@@ -350,7 +350,7 @@ class MCMCResults:
     
 
 
-    def chain_bestfit_dict(self, iz=0, nburnin=300, thin=3):
+    def chain_bestfit_dict(self, iz=0, nburnin=300, thin=3, derived_pars=[]):
         """Best-fit values (and marginalised stats) keyed by parameter name.
 
         If `samples` is given it must be an MCSamples built with build_samples
@@ -362,7 +362,12 @@ class MCMCResults:
     
         samples = self.mcsamples[str(iz)]
         names = samples.getParamNames().list()
-        
+        derived_needed = [d for d in derived_pars if d not in names]
+        if derived_needed:
+            self.mcsamples[str(iz)] = add_derived(self.mcsamples[str(iz)], self.freepars[str(iz)], derived_needed, self.theories[str(iz)],
+                                                      fixed_params=self.fixed_params[str(iz)])
+        samples = self.mcsamples[str(iz)]
+        names = samples.getParamNames().list()  # update names after adding derived
         if samples.loglikes is None:
             print("Warning: no log probabilities passed. Will use median of chain as bestfit.")
             median = np.median(samples.samples, axis=0)
@@ -392,7 +397,9 @@ class MCMCResults:
         for iz in self.iz:
             p = self.mcsamples[str(iz)].getParams()
             # add derived parameters if not already stored
-            derived_needed = [d for d in derived_pars if d not in p.names]
+            par_by_name = {par.name: par for par in self.freepars[str(iz)]}
+            derived_needed = [d for d in derived_pars if d not in par_by_name]
+
             if derived_needed:
                 self.mcsamples[str(iz)] = add_derived(self.mcsamples[str(iz)], self.freepars[str(iz)], derived_needed, self.theories[str(iz)],
                                                       fixed_params=self.fixed_params[str(iz)])

@@ -65,18 +65,18 @@ class ContaminantsModel(object):
         # here we should get the default values based on the config and z
 
         # here we are mapping values from xi3d (Guy et al. 2024)
-        a_noise = 4e-4
-        # b_noise here in Mpc, not Mpc/h
+        a_noise = 3.8e-4
+        # get b_noise in Mpc, using the bin width in Mpc/h, converting from Kronecker delta
         Delta_rp = 4 / 0.67
         sky_params = {'b_noise_Mpc': a_noise * Delta_rp}
 
         # update parameters based on preliminary fits of DESI DR2
         if np.isclose(self.z_lya, 2.2):
-            sky_params['b_noise_Mpc'] = 0.0058
+            sky_params['b_noise_Mpc'] = 0.0045
         elif np.isclose(self.z_lya, 2.4):
-            sky_params['b_noise_Mpc'] = 0.0039
+            sky_params['b_noise_Mpc'] = 0.0035
         elif np.isclose(self.z_lya, 2.6):
-            sky_params['b_noise_Mpc'] = 0.0043
+            sky_params['b_noise_Mpc'] = 0.0036
         elif np.isclose(self.z_lya, 2.8):
             sky_params['b_noise_Mpc'] = 0.0029
         elif 'b_noise_Mpc' not in config:
@@ -93,19 +93,24 @@ class ContaminantsModel(object):
     def get_default_continuum_params(self, config):
 
         # here we should get the default values based on the config and z
-        continuum_params = {'kC_Mpc': 0.02 * 0.67, 'pC': 1}
+        continuum_params = {'kC_Mpc': 0.012, 'pC': .5}
 
         # for now, use these values obtained from preliminary fits on mocks
+        # first are fits to uncontaminated mocks, second are fits to ratio
         if np.isclose(self.z_lya, 2.2):
-            continuum_params['kC_Mpc'] = 0.019
-            continuum_params['pC'] = 0.58
-        elif np.isclose(self.z_lya, 2.8):
-            continuum_params['pC'] = 0.51
-            continuum_params['kC_Mpc'] = 0.011
+            continuum_params['kC_Mpc'] = 0.0193
+            continuum_params['pC'] = 0.781
+        elif np.isclose(self.z_lya, 2.4):
+            continuum_params['kC_Mpc'] = 0.0152
+            continuum_params['pC'] = 0.687
+        elif np.isclose(self.z_lya, 2.6):
+            continuum_params['kC_Mpc'] = 0.0129
+            continuum_params['pC'] = 0.584
+        elif np.isclose(self.z_lya, 2.8): 
+            continuum_params['kC_Mpc'] = 0.0133
+            continuum_params['pC'] = 0.613
         else:
-            continuum_params['kC_Mpc'] = 0.012
-            continuum_params['pC'] = 0.5
-            if not (np.isclose(self.z_lya, 2.4) or np.isclose(self.z_lya, 2.6)) and not (
+            if not (
                 'kC_Mpc' in config and 'pC' in config
             ):
                 warn(f"No mock-fit default continuum parameters for z={self.z_lya} (only for z=2.2, 2.4, 2.6, 2.8); "

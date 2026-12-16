@@ -222,7 +222,7 @@ def plot_corner(results_dict,
 
     handles, labels = axes[1,0].get_legend_handles_labels()
     if handles:
-        fig.legend(handles, labels, loc="upper right")
+        fig.legend(handles, labels, loc="best")
 
     fig.tight_layout()
 
@@ -355,7 +355,7 @@ def plot_ellipse(
         ax.set_ylabel(pname_y)
     # if there are any labels, set legend
     if label is not None or (true_vals is not None and true_val_label is not None):
-        ax.legend()
+        ax.legend(loc='upper left')
     if title is not None:
         ax.set_title(title)
     if outdir is not None:

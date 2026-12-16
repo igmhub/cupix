@@ -237,7 +237,7 @@ class Likelihood(object):
             ylabel = r'$k^2 P_\times$'
         else:
             factor = 1.0
-            ylabel = r'$P_\times$ [$\AA$]'
+            ylabel = r'$P_\times$ [$\mathrm{\AA}$]'
 
         # loop over theta bins (skipping some if needed)
         
@@ -264,7 +264,7 @@ class Likelihood(object):
 
             ax[0].plot(k_M, theory_iA*factor, color=colors[it_A], linewidth=2)
             
-            ax[1].set_xlabel(r'$k [\AA^{-1}]$')
+            ax[1].set_xlabel(r'$k [\mathrm{\AA}^{-1}]$')
             if connect_residuals:
                 residual_linestyle = '-'
             else:
@@ -279,7 +279,7 @@ class Likelihood(object):
 
         handles, labels = ax[0].get_legend_handles_labels()
         ax[1].axhline(0, color='black', linestyle='dashed', linewidth=1)
-        ax[1].set_xlabel(r'$k [\AA^{-1}]$')
+        ax[1].set_xlabel(r'$k_\parallel [\mathrm{\AA}^{-1}]$')
         if y_labels:
             ax[0].set_ylabel(ylabel)
             ax[1].set_ylabel(f'(Data-Theory)/{divname}')
@@ -334,7 +334,7 @@ class Likelihood(object):
             for i in [1]:
                 ax[i].axhspan(yshade[0], yshade[1], color='k', alpha=.1)
         if legend:
-            fig.legend(handles=handles, loc="upper right", fontsize=12, ncol=ncols_leg) #[.3,.65]
+            fig.legend(handles=handles, loc=[.38, .65], fontsize=12, ncol=ncols_leg) #[.3,.65]
         plt.tight_layout()
         if plot_fname is not None:
             plt.savefig(plot_fname + ".pdf")
@@ -376,7 +376,7 @@ class Likelihood(object):
                 ylabel = r'$k P_\times$'
             else:
                 factor = 1.0
-                ylabel = r'$P_\times$ [$\AA$]'
+                ylabel = r'$P_\times$ [$\mathrm{\AA}$]'
 
             # loop over theta bins (skipping some if needed)
             for it_A in range(0, Nt_A, skip):
@@ -390,7 +390,7 @@ class Likelihood(object):
                     divname = 'Theory'
 
                 ax[0].plot(k_M, theory_iA*factor, color=colors[it_A], linewidth=2)
-                ax[1].set_xlabel(r'$k [\AA^{-1}]$')
+                ax[1].set_xlabel(r'$k [\mathrm{\AA}^{-1}]$')
                 ax[1].plot(k_M, (self.data.Px_ZAM[self.iz, it_A, :] - theory_iA)/div, color=colors[it_A], marker='o', linestyle='none')
                 if extra_params is not None:
                     extra_theory_iA = extra_model_px[it_A]
@@ -401,7 +401,7 @@ class Likelihood(object):
             ax[0].legend(ncol=2)
             handles, labels = ax[0].get_legend_handles_labels()
             ax[1].axhline(0, color='black', linestyle='dashed', linewidth=1)
-            ax[1].set_xlabel(r'$k [\AA^{-1}]$')
+            ax[1].set_xlabel(r'$k [\mathrm{\AA}^{-1}]$')
             ax[0].set_ylabel(ylabel)
             ax[1].set_ylabel(f'(Data-Theory)/{divname}')
             # ax[1].legend()

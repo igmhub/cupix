@@ -36,15 +36,16 @@ import h5py
 # %%
 # izs = [1,3]
 izs = [0,1,2,3]
+# izs = [0]
 
 # %%
 mode = 'igm' # 'arinyo'
 
 # %%
 if mode=='arinyo':
-    dir = f"/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261030_{mode}_paperbaseline_binfix"
+    dir = f"/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261215_{mode}_precwr"
 elif mode == 'igm':
-    dir = f"/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261127_{mode}_sscwr_tightest"
+    dir = f"/pscratch/sd/m/mlokken/desi-lya/px/dr2_analysis/loa/20261215_{mode}_sscwr_tightest"
     # 20261015_{mode}_paperbaseline"
 
 # %% [markdown]
@@ -76,11 +77,11 @@ for iz in izs:# [0,1,2,3]:
 # Decide on nburnin from the previous plots, thin based on number of walkers
 
 # %%
-nburnin = 150
+nburnin = 200
 thin = 6
 
 # %%
-chains.chain_bestfit_dict(1)
+chains.chain_bestfit_dict(0)
 
 # %%
 for iz in izs:  #[0,1,2,3]:
@@ -110,28 +111,29 @@ chains.plot_best_fit_multiz(data=data, izs=izs, nburnin=nburnin, thin=thin,
                             show_unused_residuals=False)
 
 # %%
-z = [2.2, 2.4, 2.6, 2.8]
+zs = [2.2, 2.4, 2.6, 2.8]
 
 # %%
-for iz in izs:
-    chains.plot_contours(iz=iz, nburnin=nburnin, thin=6, params_to_plot=['mF', 'T0', 'gamma', 'kF_Mpc', 'b_H','b_SiII','b_SiIII'], title=f"z={z[iz]}")
-
-# %%
-chains.chain_files
+if mode=='igm':
+    for iz in izs:
+        chains.plot_contours(iz=iz, nburnin=nburnin, thin=6, params_to_plot=['mF', 'T0', 'gamma', 'kF_Mpc', 'b_H','b_SiII','b_SiIII'], title=f"z={zs[iz]}")
+else:
+    for iz in izs:
+        chains.plot_contours(iz=iz, nburnin=nburnin, thin=6, params_to_plot=['bias', 'beta', 'b_H','b_SiII','b_SiIII'], title=f"z={zs[iz]}")
 
 # %%
 include_eff=False
 include_T0=True
-for iz, z in enumerate(zs):
-    if len(results[iz])>0:
-        print(f"Best-fit parameters for z={z}:")
-        if mode=='arinyo':
-            derived_params=['beta_eff', 'b_eff']
-        elif mode=='igm':
-            derived_params=['T0']
 
-        latex_table(results[iz]["chain_data"], nburnin=nburnin, thin=3, derived_pars=derived_params)
-        plot_contours(results[iz]["chain_data"], results[iz]["free_params"], nburnin=nburnin, thin=4, theory=results[iz]['theory'],derived_pars=derived_params, show_priors=True, params_to_plot=["bias", "beta", "b_SiII", "b_SiIII", "b_H", "b_eff", "beta_eff"], show_bounds=True, title=f"z={z}")
+
+print(f"Best-fit parameters for z={z}:")
+if mode=='arinyo':
+    derived_params=['beta_eff', 'b_eff']
+elif mode=='igm':
+    derived_params=['T0']
+
+chains.latex_table(nburnin=nburnin, thin=thin, derived_pars=derived_params)
+    # chains.plot_contours(nburnin=nburnin, thin=thin, derived_pars=derived_params, show_priors=True, params_to_plot=["bias", "beta", "b_SiII", "b_SiIII", "b_H", "b_eff", "beta_eff"], show_bounds=True, title=f"z={z}")
 
 
 # %%
@@ -167,9 +169,9 @@ for iz in range(len(zs)):
         our_label = r'$P_\times$'
     else:
         our_label = ""
-    if len(results[iz])>0:
-        bestfit_dict = chain_bestfit_dict(results[iz]["chain_data"], results[iz]["free_params"], nburnin=nburnin, thin=3, derived_pars=['b_eff', 'beta_eff'])
-        plt.errorbar(zs[iz], bestfit_dict["b_eff"], yerr=[[abs(bestfit_dict["b_eff"]-bestfit_dict["b_eff_err_low"])], [abs(bestfit_dict["b_eff"]-bestfit_dict["b_eff_err_up"])]], fmt='o', color='black', label=our_label)
+    bestfit_dict = chains.chain_bestfit_dict(iz, nburnin=nburnin, thin=3, derived_pars=['b_eff', 'beta_eff'])
+    
+    plt.errorbar(zs[iz], bestfit_dict["b_eff"], yerr=[[abs(bestfit_dict["b_eff"]-bestfit_dict["b_eff_err_low"])], [abs(bestfit_dict["b_eff"]-bestfit_dict["b_eff_err_up"])]], fmt='o', color='black', label=our_label)
                      
 plt.xlabel(r"$z$")
 plt.legend(loc='upper right', fontsize=13)
@@ -190,9 +192,9 @@ for iz in range(len(zs)):
         our_label = r'$P_\times$'
     else:
         our_label = ""
-    if len(results[iz])>0:
-        bestfit_dict = chain_bestfit_dict(results[iz]["chain_data"], results[iz]["free_params"], nburnin=150, thin=3, derived_pars=['b_eff', 'beta_eff'])
-        plt.errorbar(zs[iz], bestfit_dict["beta_eff"], yerr=[[abs(bestfit_dict["beta_eff"]-bestfit_dict["beta_eff_err_low"])], [abs(bestfit_dict["beta_eff"]-bestfit_dict["beta_eff_err_up"])]], fmt='o', color='black', label=our_label)
+    bestfit_dict = chains.chain_bestfit_dict(iz, nburnin=nburnin, thin=3, derived_pars=['b_eff', 'beta_eff'])
+
+    plt.errorbar(zs[iz], bestfit_dict["beta_eff"], yerr=[[abs(bestfit_dict["beta_eff"]-bestfit_dict["beta_eff_err_low"])], [abs(bestfit_dict["beta_eff"]-bestfit_dict["beta_eff_err_up"])]], fmt='o', color='black', label=our_label)
 
 plt.axhline(y=beta_eff_bao_singlez, label=r'$\beta$ used for BAO single-z')
 plt.scatter(2.33, beta_eff_bao_singlez, color='blue', marker='*', s=100)
@@ -226,7 +228,7 @@ sigT_cm = np.array([0.1611, 0.1467, 0.1311, 0.1205])
 sigT_cm_err = np.array([0.0043, 0.0037, 0.0057, 0.0068])
 T0_cm = []
 T0_cm_err = []
-for iz in range(len(z)):
+for iz in izs:
     dkms_dMpc = chains.theories[str(iz)].fid_cosmo.get_dkms_dMpc(z[iz])
     sigT_kms = sigT_cm[iz] * dkms_dMpc
     T0_cm.append(T0_from_broadening_kms(sigT_kms) / 1e4)
