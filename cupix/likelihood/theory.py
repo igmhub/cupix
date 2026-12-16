@@ -508,6 +508,8 @@ class Theory(object):
 
         # for now let's use the first model from Blomqvist et al. (2015)
         cont_dist = np.tanh( (kp_Mpc/kC_Mpc)**pC )
+        # the second model
+        # cont_dist = (((kp_Mpc / kC_Mpc + 1)**(3/2)-1)/((kp_Mpc / kC_Mpc + 1)**(3/2)+1))**pC
 
         return cont_dist
 

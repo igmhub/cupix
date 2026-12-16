@@ -98,8 +98,8 @@ class Sampler(object):
         ntotal = self.nburnin + self.max_nsteps
         time_start = time.time()
         for sample in self.emcee_sampler.sample(p0, iterations=ntotal):
+            it = self.emcee_sampler.iteration
             if self.verbose:
-                it = self.emcee_sampler.iteration
                 if it%10 == 0:
                     print("Step %d out of %d " % (it, ntotal))
                     

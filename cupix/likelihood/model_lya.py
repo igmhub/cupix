@@ -1,16 +1,17 @@
 import copy
+from warnings import warn
 import numpy as np
 from astropy.io import fits
 import pandas as pd
 # our modules below
 import forestflow
 from forestflow import priors
-from forestflow.emulator.p3d_cinn import P3DEmulator
+# from forestflow.emulator.p3d_cinn import P3DEmulator
 from cupix.utils.utils import get_path_repo
 from lace.cosmo import cosmology
 from lace.cosmo.thermal_broadening import thermal_broadening_kms
 from scipy.interpolate import CubicSpline
-
+from forestflow.emulator import load_emulator
 
 
 
@@ -41,9 +42,13 @@ class LyaModel(object):
             self.default_igm_params = self.get_default_igm_params(config)
             self.default_lya_params = None
             # setup emulator
-            self.emulator_label = config.get('emulator_label', 'forest_mpg')
-            self.Nrealizations = config.get('Nrealizations', 3000)
+            self.emulator_label = config.get('emulator_label', 'forest_mpg_cinn')
+            print("Setting up emulator as", self.emulator_label)
+            if self.emulator_label not in ['forest_mpg_cinn', 'forest_mpg_gp']:
+                raise ValueError("unknown emulator_label", self.emulator_label)
+            self.Nrealizations = config.get('Nrealizations', 2048)
             self.delayload_emulator = config.get('delay_load_emu', False)
+            self.compile_emu_model_early = config.get('compile_emu_model_early', False) #set to False unless evaluating many times
             if not self.delayload_emulator:
                 self.emulator = self.get_emulator(self.emulator_label, self.Nrealizations)
                 # self.hull = self.get_convex_hull()
@@ -75,11 +80,11 @@ class LyaModel(object):
         else:
             raise ValueError("unknown default_lya_model", self.default_lya_model)
         
-        if 'gaikal' in self.default_lya_model.lower(): # fix particular params
-            prior_info_gaikal = get_priors_gaikal(z=self.z)
-            for par in prior_info_gaikal:
-                # replace with Gaikal+ 2021 values for T0 and gamma
-                igm_params[par] = prior_info_gaikal[par]['mean']
+        if 'gaikwad' in self.default_lya_model.lower(): # fix particular params
+            prior_info_gaikwad = get_priors_gaikwad(z=self.z)
+            for par in prior_info_gaikwad:
+                # replace with Gaikwad+ 2021 values for T0 and gamma
+                igm_params[par] = prior_info_gaikwad[par]['mean']
         
         # update parameters if present in config
         for par in igm_params:
@@ -98,9 +103,9 @@ class LyaModel(object):
             if 'pressure_only' in self.default_lya_model.lower():
                 ff_params['q1'] = 0.0
                 ff_params['q2'] = 0.0
-                if self.z == 2.2:
+                if np.isclose(self.z, 2.2):
                     ff_params['kp'] = 0.325
-                elif self.z == 2.4:
+                elif np.isclose(self.z, 2.4):
                     ff_params['kp'] = 0.315
                 else:
                     ff_params['kp'] = 0.300
@@ -134,11 +139,17 @@ class LyaModel(object):
     def get_emulator(self, emulator_label, Nrealizations):
         """Setup the ForestFlow emulator"""
 
-        if emulator_label == "forest_mpg":
-            #path_program = forestflow.__path__[0][:-10]
-            emulator = P3DEmulator(
-                key="forest_mpg_cinn",
-                Nrealizations=Nrealizations
+        
+        if emulator_label == "forest_mpg_cinn":
+            emulator = load_emulator(
+                emulator_label=self.emulator_label,
+                Nrealizations=Nrealizations,
+                compile_model=self.compile_emu_model_early # compile the model for speed, but this takes a few minutes the first time
+            )
+        elif emulator_label == "forest_mpg_gp":
+            # no Nrealizations needed; cannot pass None
+            emulator = load_emulator(
+                emulator_label=self.emulator_label
             )
         else:
             raise ValueError("implement emulator_label", emulator_label)
@@ -149,7 +160,6 @@ class LyaModel(object):
     def get_lya_params(self, cosmo, params):
         """Get the complete list of lya parameters (bias, beta, arinyo)
         from defaults and input params, potentially using the emulator"""
-
         # check whether you are working with IGM parameters (and emulator)
         if self.default_igm_params is not None:
             assert self.emulator is not None, "need emulator for IGM params"
@@ -174,15 +184,13 @@ class LyaModel(object):
     
     def emulate_lya_params(self, cosmo, igm_params):
         """Use emulator to translate IGM params and cosmo to Lya params"""
-
         # emu params include igm and cosmo params
         emu_params = {}
         emu_params['mF'] = igm_params['mF']
         emu_params['gamma'] = igm_params['gamma']
         emu_params['sigT_Mpc'] = igm_params['sigT_Mpc']
         emu_params['kF_Mpc'] = igm_params['kF_Mpc']
-        # emu_params['Delta2_p'] = igm_params['Delta2_p']
-        # emu_params['n_p'] = igm_params['n_p']
+        
         ### MARTINE: these lines are no longer needed if our defualts are sigT_Mpc already. commenting them in case we want in the future again. ###
         # these igm params are not in the correct units for the emulator
         # dkms_dMpc = cosmo.get_dkms_dMpc(self.z)
@@ -197,6 +205,7 @@ class LyaModel(object):
         linP_params = cosmo.get_linP_Mpc_params(z=self.z, kp_Mpc=kp_Mpc)
         emu_params['Delta2_p'] = linP_params['Delta2_p']
         emu_params['n_p'] = linP_params['n_p']
+        
         # use emulator to estimate Lya params
         ff_params = self.emulator.evaluate(emu_params=emu_params)
         if self.verbose:
@@ -227,7 +236,7 @@ class LyaModel(object):
         from scipy.spatial import ConvexHull        
         from forestflow.archive import GadgetArchive3D
         igm_pars = ['Delta2_p', 'n_p', 'mF', 'gamma', 'sigT_Mpc', 'kF_Mpc', 'T0']
-        if self.emulator_label == 'forest_mpg':
+        if self.emulator_label == 'forest_mpg_cinn' or self.emulator_label == 'forest_mpg_gp':
             # Figure out the ForestFlow training central simulation
             path_program = get_path_repo("forestflow")
             Archive3D = GadgetArchive3D(
@@ -267,13 +276,18 @@ class LyaModel(object):
         lya_params['kp_Mpc'] = lya_params.pop('kp')
         kvav = lya_params.pop('kvav')
         lya_params['kv_Mpc'] = np.exp( np.log(kvav) / lya_params['av'] )
-        if lya_params['bias'] > 0: # some versions of Forestflow might output a positive bias
-            lya_params['bias'] = -1.0 * lya_params['bias'] # change sign to match cupix convention
         if 'beta' not in lya_params:
             assert 'bias_eta' in lya_params, "beta or bias_eta must be in ff_params"
+            # compute beta = bias_eta * f / bias BEFORE any sign change of the bias:
+            # ForestFlow defines bias_eta = bias * beta / f, so bias and bias_eta share a sign
+            # convention, and flipping only the bias first would flip the sign of beta
             lya_params['beta'] = self.beta_from_b_eta(lya_params['bias_eta'], lya_params['bias'], cosmo=cosmo)
             # remove bias_eta
             lya_params.pop('bias_eta')
+        if np.any(np.asarray(lya_params['bias']) > 0): # some versions of Forestflow might output a positive bias
+            lya_params['bias'] = -1.0 * lya_params['bias'] # change sign to match cupix convention
+        if np.any(np.asarray(lya_params['beta']) < 0):
+            warn(f"Negative Lya beta={lya_params['beta']} from ForestFlow parameters; check the sign convention of bias / bias_eta.")
         return lya_params
 
 
@@ -330,8 +344,8 @@ def get_priors_gadget(z, model, verbose=False, extra_params=[]):
     
     return priors_dict
 
-def get_priors_gaikal(z):
-    """ Gaikal+ 2021 IGM parameters """
+def get_priors_gaikwad(z):
+    """ Gaikwad+ 2021 IGM parameters """
     # From Table 2 in https://arxiv.org/pdf/2009.00016:
     zs = np.array([2.2, 2.4, 2.6, 2.8])
     T0 = np.array([11000, 12750, 13500, 14750])
@@ -354,9 +368,9 @@ def get_priors_gaikal(z):
     gamma_err_interp = np.interp(z, zs, gamma_errs)
     priors_dict = {'sigT_Mpc':{}, 'gamma':{}}
     priors_dict['sigT_Mpc']['mean'] = sigT_Mpc
-    priors_dict['sigT_Mpc']['std'] = T0_err_interp
-    priors_dict['sigT_Mpc']['min'] = T0_interp - 5*sigT_Mpc_err
-    priors_dict['sigT_Mpc']['max'] = T0_interp + 5*sigT_Mpc_err
+    priors_dict['sigT_Mpc']['std'] = sigT_Mpc_err
+    priors_dict['sigT_Mpc']['min'] = sigT_Mpc - 5*sigT_Mpc_err
+    priors_dict['sigT_Mpc']['max'] = sigT_Mpc + 5*sigT_Mpc_err
     priors_dict['gamma']['mean'] = gamma_interp
     priors_dict['gamma']['std'] = gamma_err_interp
     priors_dict['gamma']['min'] = gamma_interp - 5*gamma_err_interp
@@ -365,7 +379,7 @@ def get_priors_gaikal(z):
     return priors_dict
 
 def get_priors_colore(z, as_lyaparams=False):
-    assert z in [2.2, 2.4, 2.6, 2.8], "We only have CoLoRe fits for redshifts in [2.2, 2.4, 2.6, 2.8]"
+    assert np.any(np.isclose(z, [2.2, 2.4, 2.6, 2.8])), f"We only have CoLoRe fits for redshifts in [2.2, 2.4, 2.6, 2.8], got z={z}"
     ff_parnames = ['bias', 'beta', 'q1', 'kvav', 'av', 'bv', 'kp', 'q2']
     # Load Laura's CF fits for all redshifts
     priors_dict = {}
@@ -440,7 +454,7 @@ def no_conflicting_params(config):
     
     
     if 'default_lya_model' in config:
-        assert config['default_lya_model'] in ['best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal', 'best_fit_igm_from_gadget_plus_gaikal'], f"default_lya_model {config['default_lya_model']} not recognized. The options are None, 'best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal'"
+        no_unrecognized_default_models(config)
         # make sure the default lya model does not conflict with input parameters
         if 'igm' in config['default_lya_model']:
             for par in allowed_lya_params():
@@ -454,9 +468,25 @@ def no_conflicting_params(config):
             for igm_par in allowed_igm_params():
                 assert igm_par not in config, f"you cannot provide both lya parameter {par} and igm parameter {igm_par}"
 
+def allowed_default_lya_models():
+    """Single list of supported default_lya_model values, used by every check."""
+    return [
+        'best_fit_arinyo_from_p1d',
+        'best_fit_arinyo_from_colore',
+        'pressure_only_arinyo_from_colore',
+        'gadget_arinyo_central',
+        'best_fit_igm_from_p1d',
+        'best_fit_igm_from_p1d_plus_gaikwad',
+        'gadget_igm_central',
+        'best_fit_igm_from_gadget_plus_gaikwad',
+    ]
+
 def no_unrecognized_default_models(config):
     if 'default_lya_model' in config:
-        assert config['default_lya_model'] in ['best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'pressure_only_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal'], f"default_lya_model {config['default_lya_model']} not recognized. The options are None, 'best_fit_arinyo_from_p1d', 'best_fit_arinyo_from_colore', 'best_fit_igm_from_p1d', 'gadget_igm_central', 'gadget_arinyo_central', 'best_fit_igm_from_p1d_plus_gaikal'"   
+        assert config['default_lya_model'] in allowed_default_lya_models(), (
+            f"default_lya_model {config['default_lya_model']} not recognized. "
+            f"The options are {allowed_default_lya_models()}"
+        )
 
 def lya_params_from_arinyo_params(ar_params):
     lya_params = ar_params.copy()
