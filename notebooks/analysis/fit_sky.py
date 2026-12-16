@@ -36,8 +36,11 @@ from cupix.inference.minimize_posterior import Minimizer
 # ### Read the data from DESI DR2 (large angular separations only)
 
 # %%
-basedir = "/global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/DR2_Px/baseline/"
-fname = basedir + "/wp1d/BALs_weighted_to_zero/bf3_binned_out_px-zbins_4-thetabins_20_w_res_wp1d.hdf5"
+# ls /global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/
+
+# %%
+basedir = "/global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/DR2_Px/baseline/wp1d/Dec_2026/"
+fname = basedir + "/bf3_binned_out_px-zbins_4-thetabins_20_w_res_wp1d.hdf5"
 data = DESI_DR2(config={'data_file':fname, 'kM_min_cut_AA':0.5, 'kM_max_cut_AA':1.0, 'km_max_cut_AA':1.2, 'theta_min_cut_arcmin':10.0})
 
 # %%

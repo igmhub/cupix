@@ -12,7 +12,6 @@ class LikelihoodParameter(object):
         ini_value=None,
         value=None,
         Gauss_priors_width=None,
-        fixed=False,
     ):
         """Base class for parameter used in likelihood"""
         self.name = name
@@ -20,7 +19,6 @@ class LikelihoodParameter(object):
         self.max_value = max_value
         self.value = value
         self.Gauss_priors_width = Gauss_priors_width
-        self.fixed = False
         if ini_value is not None:
             self.ini_value = ini_value
         return

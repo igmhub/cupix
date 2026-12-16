@@ -18,7 +18,7 @@ class DESI_DR2(BaseDataPx):
         kM_min_cut_AA=config.get('kM_min_cut_AA', None)
         kM_max_cut_AA=config.get('kM_max_cut_AA', None)
         km_min_cut_AA=config.get('km_min_cut_AA', None)
-        km_max_cut_AA=config.get('km_min_cut_AA', None)
+        km_max_cut_AA=config.get('km_max_cut_AA', None)
         self.filepath = config.get('data_file', None)
         
         if self.filepath is None:

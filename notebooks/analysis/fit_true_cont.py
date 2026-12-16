@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3
+#     display_name: cupix2
 #     language: python
-#     name: python3
+#     name: cupix2
 # ---
 
 # %% [markdown]
@@ -20,6 +20,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import h5py as h5
+import os
 # %load_ext autoreload
 # %autoreload 2
 
@@ -31,11 +32,12 @@ from cupix.likelihood.likelihood import Likelihood
 from cupix.inference.free_parameter import FreeParameter
 from cupix.inference.posterior import Posterior
 from cupix.inference.minimize_posterior import Minimizer
+from cupix.inference.minimizer_funcs import plot_ellipse, plot_corner, load_mini_results
 
 # %%
 # path to mocks
-mockdir = "/global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/mocks/stacked_outputs/"
-fname = mockdir + "tru_cont/tru_cont_binned_out_bf3_px-zbins_4-thetabins_10_w_res_avg50.hdf5"
+mockdir = "/global/cfs/cdirs/desi/users/sindhu_s/Lya_Px_measurements/mocks_dec_2026/stacked_outputs/"
+fname = mockdir + "tru_cont/tru_cont_binned_out_bf3_px-zbins_4-thetabins_20_w_res_avg50_ncov.hdf5"
 # dummy data object, only to get the redshift of interest
 iz = 3
 dummy_data = DESI_DR2(config={'data_file':fname})
@@ -70,7 +72,7 @@ par_beta = FreeParameter(
     max_value=5.0,
     ini_value=ini_beta,
     delta=0.1,
-    latex_label='\beta'
+    latex_label=r'\beta'
 )
 free_params = [par_bias, par_beta]
 for par in free_params:
@@ -87,7 +89,7 @@ km_max_cut_AA=1.1*kM_max_cut_AA
 # %%
 runs = []
 # for theta in [0.5, 1.0, 2.0, 3.0, 6.0, 10.0, 15.0, 20.0, 30.0]:
-for theta in [10]:
+for theta in [30]:
     run = {}
     run['data'] = DESI_DR2(config={'data_file':fname, 'kM_max_cut_AA':kM_max_cut_AA, 'km_max_cut_AA':km_max_cut_AA, 'theta_min_cut_arcmin':theta})
     run['theta_min'] = run['data'].theta_min_a_arcmin[0]
@@ -107,16 +109,37 @@ for ii, run in enumerate(runs):
     run['mini'].print_results()
 
 # %%
-import os
-outfile = os.path.join("/pscratch/sd/m/mlokken/desi-lya/px/mocks/", os.path.splitext(os.path.basename(fname))[0]+f"_iminuit_{z}")
+
+outfile = os.path.join("/pscratch/sd/m/mlokken/desi-lya/px/mocks/", os.path.splitext(os.path.basename(fname))[0]+f"_iminuit_{z}_dec2026")
 print(outfile)
 runs[0]['mini'].save_results(outfile=outfile)
 
 # %%
-runs[0]['mini'].plot_ellipse('bias','beta', plot_truth=True, true_vals={'bias':runs[0]['theory'].get_param('bias'), 'beta':runs[0]['theory'].get_param('beta')}, true_val_label=r'$\xi_\mathrm{3D}$')
+runs[0]['mini'].post.free_params[1].latex_label = r'\beta'
+
+
 
 # %%
-runs[6]['mini'].plot_best_fit()
+# results_directory = "/pscratch/sd/m/mlokken/desi-lya/px/mocks/minimizer_fits/20260914_trucont_bias_beta_kp/"
+# iz = 3
+
+
+# results_dict, free_params, data, cosmo, theory, like, setup_config, inf_config = load_mini_results(results_directory, filename=results_directory+f"/iminuit_results_{iz}.npz", setup_config_fname=f"setup_config_mini_z{iz}.yaml", inf_config_fname=f"inference_config_mini.yaml")
+
+# %%
+# plot_ellipse(results_dict, 'bias','beta',  color="blue")
+
+
+# %%
+ax = runs[0]['mini'].plot_ellipse('bias','beta', plot_truth=True, true_vals={'bias':runs[0]['theory'].get_param('bias'), 'beta':runs[0]['theory'].get_param('beta')}, true_val_label=r'$\xi_\mathrm{3D}$', xlim=[-.28,.14], ylim=[0.6,2.0])
+
+
+
+# %%
+runs[0]['data'].k_M_centers_AA
+
+# %%
+runs[0]['mini'].plot_best_fit(xlim=[0,0.3])
 
 # %%
 theta_min = [ run['theta_min'] for run in runs]
