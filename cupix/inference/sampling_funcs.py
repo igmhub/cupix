@@ -28,49 +28,53 @@ SUPPORTED_DERIVED = ("b_eff", "beta_eff", "T0", "Delta2_p", "n_p")
 
 def get_latex_label(parname):
     if parname == "bias":
-        return r"b_\alpha"
+        return r"b_{\alpha}"
     if parname == "beta":
-        return r"\beta_\alpha"
+        return r"\beta_{\alpha}"
     if parname == "q1":
-        return r"q_1"
+        return r"q_{1}"
     if parname == "bv":
-        return r"b_v"
+        return r"b_{\mathrm{v}}"
     if parname == "av":
-        return r"a_v"
+        return r"a_{\mathrm{v}}"
     if parname == "kv_Mpc":
-        return r"k_v [Mpc^{-1}]"
+        return r"k_{\mathrm{v}}\,[\mathrm{Mpc}^{-1}]"
     if parname == "kp_Mpc":
-        return r"k_p [Mpc^{-1}]"
+        return r"k_{\mathrm{p}}\,[\mathrm{Mpc}^{-1}]"
+    if parname == "As":
+        return r"A_{\mathrm{s}}"
+    if parname == "ns":
+        return r"n_{\mathrm{s}}"
     # need to add IGM parameters
 
     if parname == "Delta2_p":
-        return r"\Delta^2_p"
+        return r"\Delta^{2}_{\mathrm{p}}"
     if parname == "n_p":
-        return r"n_p"
+        return r"n_{\mathrm{p}}"
     if parname == "gamma":
         return r"\gamma"
     if parname == "sigT_Mpc":
-        return r"\sigma_T [Mpc]"
+        return r"\sigma_{\mathrm{T}}\,[\mathrm{Mpc}]"
     if parname == "kF_Mpc":
-        return r"k_F [Mpc^{-1}]"
+        return r"k_{\mathrm{F}}\,[\mathrm{Mpc}^{-1}]"
     if parname == 'mF':
         return r"\overline{F}"
     if parname == "L_H_Mpc":
-        return r"L_H [Mpc]"
+        return r"L_{\mathrm{HCD}}\,[\mathrm{Mpc}]"
     if parname == "b_noise_Mpc":
-        return r"b_{noise} [Mpc]"
+        return r"b_{\mathrm{noise}}\,[\mathrm{Mpc}]"
     if parname == "b_H":
-        return r"b_H"
+        return r"b_{\mathrm{HCD}}"
     if parname == "beta_H":
-        return r"\beta_H"
+        return r"\beta_{\mathrm{HCD}}"
     if parname == "b_X":
-        return r"b_X"
+        return r"b_{\mathrm{X}}"
     if parname == "beta_X":
-        return r"\beta_X"
+        return r"\beta_{\mathrm{X}}"
     if parname == "kC_Mpc":
-        return r"k_C [Mpc^{-1}]"
+        return r"k_{\mathrm{C}}\,[\mathrm{Mpc}^{-1}]"
     if parname == "pC":
-        return r"p_C"
+        return r"p_{\mathrm{C}}"
     if parname == "b_SiIII":
         return r"b_\mathrm{SiIII}"
     if parname == "b_SiII":
