@@ -137,7 +137,7 @@ class LyaModel(object):
         if emulator_label == "forest_mpg":
             #path_program = forestflow.__path__[0][:-10]
             emulator = P3DEmulator(
-                key="forest_mpg_fix",
+                key="forest_mpg_cinn",
                 Nrealizations=Nrealizations
             )
         else:

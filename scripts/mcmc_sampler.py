@@ -31,7 +31,14 @@ def init_worker(post):
     _POST.like.get_chi2() # will run camb and store the results in post.like.theory, which will be shared across workers
 
 def log_prob_wrapper(values):
-    return _POST.get_log_posterior_from_values(values)
+    try:
+        log_post = _POST.get_log_posterior_from_values(values)
+    except Exception as err:
+        print("likelihood failed, zero posterior probability:", values, err)
+        return -np.inf
+    if not np.isfinite(log_post):
+        return -np.inf
+    return log_post
 
 
 
@@ -64,7 +71,9 @@ def main():
     shutil.copy(inf_config_path, outdir)
 
     data = DESI_DR2(setup_config.data_config)
-    iz = setup_config.like_config['iz']
+    iz = setup_config.like_config.get("iz", setup_config.theory_config.get("iz"))
+    if iz is None:
+        sys.exit("iz must be set in likelihood_config or theory_config.")
     z = data.z[iz]
     
     # update config class with a use_truth option that could replace the cosmo and theory params with forecast values if it is a forecast and use_truth is True
@@ -116,7 +125,8 @@ def main():
     assert nburnin < max_nsteps, 'nburnin >= max_nsteps'
     # record to file all the settings that might have been changed due to ncores available
     record_mcmc_settings(outdir, nwalkers, max_nsteps, nburnin, iz)
-    nprocess = max(1, nthreads_available // 2)
+    nprocess = int(inf_config.samp_config.get("nprocess", max(1, nthreads_available // 2)))
+    print("Using multiprocessing pool of %d processes" % nprocess)
     init_start = time.time()
     with mp.Pool(processes=nprocess, initializer=init_worker, initargs=(post,)) as pool:
         init_end = time.time()

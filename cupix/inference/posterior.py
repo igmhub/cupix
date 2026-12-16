@@ -70,17 +70,27 @@ class Posterior(object):
         # if the prior was sensible (not in out-of-bounds region),
         # compute the likelihood (including fixed params)
         if log_prior > -np.inf:
-            log_like = self.get_log_like_from_values(values)
+            try:
+                log_like = self.get_log_like_from_values(values)
+            except (ValueError, FloatingPointError, OverflowError) as err:
+                # A proposal can make Px non-finite (for example kv_Mpc = 0).
+                # Zero probability rejects the step and leaves the walker in place.
+                print("non-finite likelihood, zero posterior probability:", values, err)
+                log_like = -np.inf
+            else:
+                log_like = np.asarray(log_like, dtype=float)
+                if log_like.shape != () or not np.isfinite(log_like):
+                    print("non-finite likelihood, zero posterior probability:", values, log_like)
+                    log_like = -np.inf
         else:
             log_like = -np.inf
-        # add both
-        log_posterior = log_like + log_prior
-
+        # add both. -inf is probability zero on the log scale stored in the chain.
+        log_posterior = np.asarray(log_like + log_prior, dtype=float).reshape(())
         if self.verbose:
-            print('values =', values)
-            # print('log_like, prior, post =', log_like, log_prior, log_posterior)
-
-        return log_posterior
+            print('values =', values, 'log posterior =', log_posterior)
+        if not np.isfinite(log_posterior):
+            return -np.inf
+        return float(log_posterior)
 
 
     def get_log_prior_from_values(self, values):

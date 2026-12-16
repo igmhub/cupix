@@ -27,49 +27,53 @@ from lace.cosmo import cosmology
 
 def get_latex_label(parname):
     if parname == "bias":
-        return r"b_\alpha"
+        return r"b_{\alpha}"
     if parname == "beta":
-        return r"\beta_\alpha"
+        return r"\beta_{\alpha}"
     if parname == "q1":
-        return r"q_1"
+        return r"q_{1}"
     if parname == "bv":
-        return r"b_v"
+        return r"b_{\mathrm{v}}"
     if parname == "av":
-        return r"a_v"
+        return r"a_{\mathrm{v}}"
     if parname == "kv_Mpc":
-        return r"k_v [Mpc^{-1}]"
+        return r"k_{\mathrm{v}}\,[\mathrm{Mpc}^{-1}]"
     if parname == "kp_Mpc":
-        return r"k_p [Mpc^{-1}]"
+        return r"k_{\mathrm{p}}\,[\mathrm{Mpc}^{-1}]"
+    if parname == "As":
+        return r"A_{\mathrm{s}}"
+    if parname == "ns":
+        return r"n_{\mathrm{s}}"
     # need to add IGM parameters
 
     if parname == "Delta2_p":
-        return r"\Delta^2_p"
+        return r"\Delta^{2}_{\mathrm{p}}"
     if parname == "n_p":
-        return r"n_p"
+        return r"n_{\mathrm{p}}"
     if parname == "gamma":
         return r"\gamma"
     if parname == "sigT_Mpc":
-        return r"\sigma_T [Mpc]"
+        return r"\sigma_{\mathrm{T}}\,[\mathrm{Mpc}]"
     if parname == "kF_Mpc":
-        return r"k_F [Mpc^{-1}]"
+        return r"k_{\mathrm{F}}\,[\mathrm{Mpc}^{-1}]"
     if parname == 'mF':
         return r"\overline{F}"
     if parname == "L_H_Mpc":
-        return r"L_H [Mpc]"
+        return r"L_{\mathrm{HCD}}\,[\mathrm{Mpc}]"
     if parname == "b_noise_Mpc":
-        return r"b_{noise} [Mpc]"
+        return r"b_{\mathrm{noise}}\,[\mathrm{Mpc}]"
     if parname == "b_H":
-        return r"b_H"
+        return r"b_{\mathrm{HCD}}"
     if parname == "beta_H":
-        return r"\beta_H"
+        return r"\beta_{\mathrm{HCD}}"
     if parname == "b_X":
-        return r"b_X"
+        return r"b_{\mathrm{X}}"
     if parname == "beta_X":
-        return r"\beta_X"
+        return r"\beta_{\mathrm{X}}"
     if parname == "kC_Mpc":
-        return r"k_C [Mpc^{-1}]"
+        return r"k_{\mathrm{C}}\,[\mathrm{Mpc}^{-1}]"
     if parname == "pC":
-        return r"p_C"
+        return r"p_{\mathrm{C}}"
     if parname == "b_SiIII":
         return r"b_\mathrm{SiIII}"
     if parname == "b_SiII":
@@ -266,16 +270,16 @@ def add_derived(gdsamples, free_params, derived_pars, theory):
         # we assume beta_H is 0.5
         if "b_eff" in derived_pars:
             b_eff = p.bias + p.b_H
-            gdsamples.addDerived(b_eff, name="b_eff", label=r"b_\mathrm{eff}")
+            gdsamples.addDerived(b_eff, name="b_eff", label=r"b_{\mathrm{eff}}")
         if "beta_eff" in derived_pars:
             beta_eff = (p.bias * p.beta + p.b_H * 0.5) / b_eff
-            gdsamples.addDerived(beta_eff, name="beta_eff", label=r"\beta_\mathrm{eff}")
+            gdsamples.addDerived(beta_eff, name="beta_eff", label=r"\beta_{\mathrm{eff}}")
     if "T0" in derived_pars:
         # add the derived parameter T0 = sigT_Mpc * kF_Mpc
         dkms_dMpc = theory.fid_cosmo.get_dkms_dMpc(theory.z)
         sigT_kms = p.sigT_Mpc * dkms_dMpc
         T0 = T0_from_broadening_kms(sigT_kms) / 1e4
-        gdsamples.addDerived(T0, name="T0", label=r"T_0 [10^4\mathrm{K}]")
+        gdsamples.addDerived(T0, name="T0", label=r"T_{0}\,[10^{4}\,\mathrm{K}]")
 
     if "Delta2_p" in derived_pars or "n_p" in derived_pars:
         if "Delta2_p" in derived_pars or "n_p" in derived_pars:
@@ -293,26 +297,65 @@ def add_derived(gdsamples, free_params, derived_pars, theory):
                 np_arr[i] = linP_i["n_p"]
 
             if "Delta2_p" in derived_pars:
-                gdsamples.addDerived(Delta2_arr, name="Delta2_p", label=r"\Delta^2_p")
+                gdsamples.addDerived(Delta2_arr, name="Delta2_p", label=get_latex_label("Delta2_p"))
             if "n_p" in derived_pars:
-                gdsamples.addDerived(np_arr, name="n_p", label=r"n_p")
+                gdsamples.addDerived(np_arr, name="n_p", label=get_latex_label("n_p"))
     return gdsamples
 
 
 def plot_contours(chain_data, free_params, nburnin=0, thin=1, title=None,
                    save=False, show_truth=False, show=True, outdir=None,
                      show_priors=False,  show_bounds=False, show_best_fit=True,
-                     derived_pars=[], theory=None, params_to_plot=None):
-    gdnames = chain_data["par_names"]
-    gdlabels = chain_data["par_labels"]
-    chain = prune_flatten_chain(chain_data["chain"], nburnin, thin)
-    gdsamples = MCSamples(samples=chain, names=gdnames, labels=gdlabels)
+                     derived_pars=[], theory=None, params_to_plot=None,
+                     truth_values=None, extra_chain_data=None,
+                     extra_free_params=None, extra_theories=None,
+                     legend_labels=None, filled=True, font_scale=1.0,
+                     width_inch=None, **triangle_kwargs):
+    """truth_values: optional dict {param_name: value} of truth markers to draw,
+    which can include derived parameters (e.g. Delta2_p, n_p).
+    extra_chain_data: optional list of chain_data dicts to overlay.
+    extra_free_params / extra_theories: optional per-chain lists; default is to
+    reuse free_params and theory for every extra chain."""
     if params_to_plot is None:
         params_to_plot = [par.name for par in free_params]
     freepars_to_plot = [par for par in free_params if par.name in params_to_plot]
-    gdsamples = add_derived(gdsamples, freepars_to_plot, derived_pars, theory)
-    g = plots.get_subplot_plotter()
-    g.triangle_plot([gdsamples], filled=True, params=params_to_plot)
+
+    def _samples(cdata, fparams, th):
+        chain = prune_flatten_chain(cdata["chain"], nburnin, thin)
+        labels = [get_latex_label(n) for n in cdata["par_names"]]
+        gds = MCSamples(samples=chain, names=cdata["par_names"], labels=labels)
+        return add_derived(gds, fparams, derived_pars, th)
+
+    gdsamples_list = [_samples(chain_data, free_params, theory)]
+    if extra_chain_data:
+        for i, extra in enumerate(extra_chain_data):
+            fp_i = extra_free_params[i] if extra_free_params is not None else free_params
+            th_i = extra_theories[i] if extra_theories is not None else theory
+            gdsamples_list.append(_samples(extra, fp_i, th_i))
+
+    npar = len(params_to_plot)
+    if width_inch is None:
+        width_inch = max(8.0, 2.0 * npar * max(font_scale, 1.0))
+    g = plots.get_subplot_plotter(width_inch=width_inch)
+    g.settings.scaling = False
+    if font_scale != 1:
+        g.settings.fontsize *= font_scale
+        g.settings.axes_fontsize *= font_scale
+        g.settings.axes_labelsize *= font_scale
+        g.settings.legend_fontsize *= font_scale
+    g.triangle_plot(
+        gdsamples_list,
+        filled=filled,
+        params=params_to_plot,
+        legend_labels=legend_labels,
+        **triangle_kwargs,
+    )
+
+    if truth_values is not None:
+        g.add_param_markers(
+            {k: v for k, v in truth_values.items() if k in params_to_plot},
+            color="k", ls="--", lw=1,
+        )
     
     for i, par in enumerate(freepars_to_plot):
         # Diagonal (1D posterior)
@@ -373,10 +416,11 @@ def plot_contours(chain_data, free_params, nburnin=0, thin=1, title=None,
                     ax.axhline(par_y.min_value, color="blue", ls="--", lw=1)
                 if par_y.max_value is not None:
                     ax.axhline(par_y.max_value, color="blue", ls="--", lw=1)
+    if show_best_fit:
+        bestfit_dict = chain_bestfit_dict(chain_data, free_params, nburnin=nburnin, thin=thin, derived_pars=derived_pars, theory=theory)
     for i, par in enumerate(params_to_plot):
         ax = g.subplots[i, i]
         if show_best_fit:
-            bestfit_dict = chain_bestfit_dict(chain_data, free_params, nburnin=nburnin, thin=thin, derived_pars=derived_pars, theory=theory)
             if par in bestfit_dict:
                 bestfit_value = bestfit_dict[par]
                 ax.axvline(bestfit_value, color="red", ls="-", lw=1)
@@ -393,10 +437,12 @@ def plot_contours(chain_data, free_params, nburnin=0, thin=1, title=None,
     if title is not None:
         g.fig.suptitle(title)
     g.finish_plot()
+    if font_scale > 1:
+        g.fig.subplots_adjust(left=0.16, bottom=0.14, right=0.99, top=0.99)
     if save:
         if outdir is None:
             raise ValueError("outdir must be provided if save is True")
-        plt.savefig(os.path.join(outdir, "contours.png"))
+        plt.savefig(os.path.join(outdir, "contours.png"), bbox_inches="tight")
     if show:
         plt.show()
     plt.clf()
@@ -691,15 +737,8 @@ def chain_bestfit_dict(chain_data, free_params, nburnin=500, thin=1, derived_par
             T0 = T0_from_broadening_kms(sigT_kms) / 1e4
             samples.addDerived(T0, name="T0", label=r"T_0")
         if "Delta2_p" in derived_pars or "n_p" in derived_pars:
-            assert theory is not None, "theory must be passed to get Delta2_p and n_p"
-            cosmo_fit = theory.get_cosmology(params={par.name: par.ini_value for par in free_params})
-            linP = cosmo_fit.get_linP_Mpc_params(theory.z, kp_Mpc=0.7)
-            if "Delta2_p" in derived_pars:
-                Delta2_p = linP["Delta2_p"]
-                samples.addDerived(Delta2_p, name="Delta2_p", label=r"\Delta^2_p")
-            if "n_p" in derived_pars:
-                n_p = linP["n_p"]
-                samples.addDerived(n_p, name="n_p", label=r"n_p")
+            wanted = [name for name in ("Delta2_p", "n_p") if name in derived_pars]
+            samples = add_derived(samples, free_params, wanted, theory)
         bestfit_dict = {}
         names = samples.getParamNames().list()
         best_fit_dict = samples.getParamBestFitDict(best_sample=True, want_derived=True)

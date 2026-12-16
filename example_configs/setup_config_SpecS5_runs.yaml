@@ -1,0 +1,20 @@
+verbose_all:
+
+data_config:
+  data_file: /Users/k2589466/Data/fcast_desi_best_fit_igm_from_p1d_hcd_metal_dist_realwin_nhp1026_bf3_binned_out_px-zbins_12-thetabins_20_w_res_wp1d_noiseless.hdf5
+  kM_min_cut_AA: 0.02
+  kM_max_cut_AA: 0.7
+  km_max_cut_AA: 0.77
+  theta_min_cut_arcmin: 2
+#  theta_max_cut_arcmin: 30
+
+theory_config:
+  verbose: false
+  default_lya_model: best_fit_igm_from_p1d
+  include_sky: false
+  include_hcd: true
+  include_metal: false
+  include_continuum: false
+
+likelihood_config:
+  iz: 0
